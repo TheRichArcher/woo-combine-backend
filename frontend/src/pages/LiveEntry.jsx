@@ -1295,9 +1295,9 @@ export default function LiveEntry() {
   };
   
   return (
-    <div className="min-h-screen bg-gradient-to-b from-brand-light/20 to-white overflow-x-hidden">
-      {/* Header (sticky) */}
-      <div className="bg-white shadow-sm border-b border-gray-200 px-4 py-3 sticky top-0 z-20">
+    <div className="min-h-screen bg-gradient-to-b from-brand-light/20 to-white overflow-x-clip">
+      {/* Header sits below the sticky top nav (about 69px on desktop). */}
+      <div className="bg-white shadow-sm border-b border-gray-200 px-4 py-3 sticky top-[4.5rem] z-20">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           {/* Left: title + progress */}
           <div className="flex items-start gap-3 min-w-0">

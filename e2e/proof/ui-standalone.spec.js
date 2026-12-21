@@ -11,6 +11,37 @@ Riley Chen,U10,70,,,,
 `;
 
 test.describe('standalone frontend drives real backend', () => {
+  test('unauthenticated visitor can open /draft-v2/new and create a CSV room', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    await page.goto('/draft-v2/new');
+    await expect(page).toHaveURL(/\/draft-v2\/new$/);
+    expect(new URL(page.url()).pathname).toBe('/draft-v2/new');
+    await expect(page.getByRole('heading', { name: 'Create a draft room' })).toBeVisible();
+    await expect(page.getByText('Upload a roster and set the pick order. Combine records are not required.')).toBeVisible();
+
+    const csvPath = path.resolve('..', '.harness/standalone-unauth-roster.csv');
+    fs.writeFileSync(csvPath, CSV);
+    await page.getByTestId('roster-csv-input').setInputFiles(csvPath);
+    await expect(page.getByTestId('csv-ok')).toContainText('4 players ready');
+    await screenshot(page, 'standalone-csv-upload-1280x800.png');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await screenshot(page, 'standalone-csv-upload-390x844.png');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(overflow).toBeFalsy();
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByLabel('Number of teams').fill('4');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByTestId('create-draft-room').click();
+    await page.waitForURL(/\/draft-v2\/rooms\//);
+    await expect(page.getByTestId('start-draft')).toBeVisible();
+    await expect(page.getByText(/Join code /)).toBeVisible();
+
+    await context.close();
+  });
+
   test('CSV upload, live room, coach join, complete, export, screenshots', async ({ browser }) => {
     const seed = seedInfo();
     const commissioner = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -22,10 +53,6 @@ test.describe('standalone frontend drives real backend', () => {
     fs.writeFileSync(csvPath, CSV);
     await commissioner.getByTestId('roster-csv-input').setInputFiles(csvPath);
     await expect(commissioner.getByTestId('csv-ok')).toContainText('4 players ready');
-    await screenshot(commissioner, 'standalone-csv-upload-1280x800.png');
-    await commissioner.setViewportSize({ width: 390, height: 844 });
-    await screenshot(commissioner, 'standalone-csv-upload-390x844.png');
-    await commissioner.setViewportSize({ width: 1280, height: 800 });
 
     await commissioner.getByRole('button', { name: 'Continue' }).click();
     await commissioner.getByLabel('Number of teams').fill('4');

@@ -59,8 +59,10 @@ test.describe('mobile live entry offline stress', () => {
     await page.goto('/live-entry');
     await expect(page.getByRole('heading', { name: 'Select Drill' })).toBeVisible({ timeout: 30000 });
     await page.locator('select').first().selectOption({ index: 1 });
+    await page.evaluate(() => window.scrollTo(0, 0));
     await screenshot(page, 'mobile-live-entry-390x844.png');
     await page.setViewportSize({ width: 1280, height: 800 });
+    await page.evaluate(() => window.scrollTo(0, 0));
     await screenshot(page, 'mobile-live-entry-1280x800.png');
     await page.setViewportSize({ width: 390, height: 844 });
 
