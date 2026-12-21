@@ -325,6 +325,20 @@ class DataImporter:
         try:
             # Decode bytes to string
             text = content.decode("utf-8-sig")  # Handle BOM if present
+            from .sportsconnect_csv import (
+                is_sportsconnect_csv,
+                parse_sportsconnect_import,
+            )
+
+            if is_sportsconnect_csv(text):
+                valid_rows, errors = parse_sportsconnect_import(text)
+                return ImportResult(
+                    valid_rows,
+                    errors,
+                    detected_sport="unknown",
+                    confidence="high" if valid_rows else "low",
+                )
+
             f = io.StringIO(text)
             reader = csv.DictReader(f)
 

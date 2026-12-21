@@ -272,6 +272,24 @@ def upload_players_service(*, request: Request, req: Any, current_user: Dict[str
                 status_code=400, detail=f"Too many rows: max {MAX_ROWS}"
             )
 
+        seen_source_ids = {}
+        for idx, player in enumerate(players):
+            source_id = str(
+                player.get("external_id") or player.get("registration_source_id") or ""
+            ).strip()
+            if not source_id:
+                continue
+            if source_id in seen_source_ids:
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        f"Duplicate source ID {source_id} on rows "
+                        f"{seen_source_ids[source_id]} and {idx + 1}. "
+                        "Nothing was imported."
+                    ),
+                )
+            seen_source_ids[source_id] = idx + 1
+
         # Local duplicate detection within upload batch
         # Track first occurrence row number and player data for better error messages
         seen_keys = {}  # Changed from set() to dict: key -> (row_number, player_data)

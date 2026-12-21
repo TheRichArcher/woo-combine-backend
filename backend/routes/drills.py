@@ -5,6 +5,7 @@ from ..middleware.rate_limiting import write_rate_limit
 from ..firestore_client import db
 from google.cloud import firestore
 import logging
+import re
 from datetime import datetime
 from ..utils.database import execute_with_timeout
 from ..utils.data_integrity import enforce_event_league_relationship
@@ -18,6 +19,9 @@ router = APIRouter()
 # Implement additional drill-related endpoints here if needed in the future.
 
 
+IDEMPOTENCY_KEY_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{8,200}$")
+
+
 class DrillResultCreate(BaseModel):
     player_id: str
     type: str
@@ -25,6 +29,34 @@ class DrillResultCreate(BaseModel):
     event_id: str
     recorded_at: str | None = None
     notes: str | None = None
+    idempotency_key: str | None = None
+
+
+def _normalize_idempotency_key(raw_key: str | None) -> str | None:
+    if raw_key is None:
+        return None
+    key = str(raw_key).strip()
+    if not key:
+        return None
+    if not IDEMPOTENCY_KEY_PATTERN.match(key):
+        raise HTTPException(
+            status_code=400,
+            detail="idempotency_key must be 8-200 characters of letters, numbers, '.', '_', ':', or '-'",
+        )
+    return key
+
+
+def _idempotency_conflict(existing: dict, result: DrillResultCreate) -> bool:
+    try:
+        existing_value = float(existing.get("value"))
+    except (TypeError, ValueError):
+        return True
+    return (
+        existing.get("player_id") != result.player_id
+        or existing.get("type") != result.type
+        or existing_value != float(result.value)
+        or existing.get("event_id") != result.event_id
+    )
 
 
 class DrillResultUpdate(BaseModel):
@@ -181,6 +213,7 @@ def create_drill_result(
 
         validated_value = float(result.value)
         unit = drill_def.unit
+        idempotency_key = _normalize_idempotency_key(result.idempotency_key)
 
         now_iso = datetime.utcnow().isoformat()
         drill_result_data = {
@@ -194,11 +227,83 @@ def create_drill_result(
             "notes": result.notes or "",
             "created_by": current_user["uid"],
         }
+        if idempotency_key:
+            drill_result_data["idempotency_key"] = idempotency_key
 
         # Store drill result as a subcollection under the player with timeout protection
         drill_results_ref = player_ref.collection("drill_results")
-        doc_ref = drill_results_ref.document()
+        if idempotency_key:
+            idem_ref = event_ref.collection("score_idempotency").document(
+                idempotency_key
+            )
+            existing_idem = execute_with_timeout(idem_ref.get, timeout=5)
+            if existing_idem.exists:
+                existing_data = existing_idem.to_dict() or {}
+                if _idempotency_conflict(existing_data, result):
+                    raise HTTPException(
+                        status_code=409,
+                        detail="idempotency_key was already used with a different score payload",
+                    )
+                existing_result_id = existing_data.get("result_id")
+                existing_player_id = existing_data.get("player_id") or result.player_id
+                existing_ref = (
+                    event_ref.collection("players")
+                    .document(existing_player_id)
+                    .collection("drill_results")
+                    .document(existing_result_id)
+                )
+                existing_doc = execute_with_timeout(existing_ref.get, timeout=5)
+                replay_data = (
+                    existing_doc.to_dict()
+                    if existing_doc.exists
+                    else existing_data.get("drill_result") or drill_result_data
+                )
+                return {
+                    "id": existing_result_id,
+                    "message": "Drill result already recorded",
+                    "drill_result": replay_data,
+                    "idempotent_replay": True,
+                }
+
+        doc_ref = (
+            drill_results_ref.document(idempotency_key)
+            if idempotency_key
+            else drill_results_ref.document()
+        )
+        if idempotency_key:
+            existing_result = execute_with_timeout(doc_ref.get, timeout=5)
+            if existing_result.exists:
+                existing_data = existing_result.to_dict() or {}
+                if _idempotency_conflict(existing_data, result):
+                    raise HTTPException(
+                        status_code=409,
+                        detail="idempotency_key was already used with a different score payload",
+                    )
+                return {
+                    "id": doc_ref.id,
+                    "message": "Drill result already recorded",
+                    "drill_result": existing_data,
+                    "idempotent_replay": True,
+                }
+
         execute_with_timeout(lambda: doc_ref.set(drill_result_data), timeout=10)
+        if idempotency_key:
+            execute_with_timeout(
+                lambda: event_ref.collection("score_idempotency")
+                .document(idempotency_key)
+                .set(
+                    {
+                        "result_id": doc_ref.id,
+                        "player_id": result.player_id,
+                        "type": result.type,
+                        "value": validated_value,
+                        "event_id": result.event_id,
+                        "created_at": now_iso,
+                        "drill_result": drill_result_data,
+                    }
+                ),
+                timeout=5,
+            )
 
         # Update player document with the new drill score.
         # Keep both scores map (source of truth) and legacy flat field in sync
