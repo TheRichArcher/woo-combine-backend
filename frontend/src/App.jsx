@@ -265,14 +265,7 @@ function App() {
                     </RequireAuth>
                   }
                 />
-                <Route
-                  path="/draft-v2/new"
-                  element={
-                    <RequireAuth allowedRoles={["organizer", "coach"]}>
-                      <NewDraftPage />
-                    </RequireAuth>
-                  }
-                />
+                <Route path="/draft-v2/new" element={<NewDraftPage />} />
                 <Route path="/draft-v2/join" element={<JoinDraftPage />} />
                 <Route path="/draft-v2/join/:code" element={<JoinDraftPage />} />
                 <Route path="/draft-v2/rooms/:roomId" element={<DraftRoomPage />} />

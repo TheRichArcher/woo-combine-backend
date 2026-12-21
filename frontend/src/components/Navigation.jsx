@@ -13,7 +13,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth, useLogout } from '../context/AuthContext';
 import { useEvent } from '../context/EventContext';
 import { useToast } from '../context/ToastContext';
-import { Menu, ChevronDown, Settings, LogOut, X, Edit, Users, Plus, UserPlus, Bell, BellOff, CreditCard, HelpCircle, MessageCircle, Heart, QrCode, Wrench, ArrowRight, ClipboardCheck } from 'lucide-react';
+import { Menu, ChevronDown, Settings, LogOut, X, Edit, Users, Plus, UserPlus, Bell, BellOff, CreditCard, HelpCircle, MessageCircle, Heart, QrCode, Wrench, ArrowRight, ClipboardCheck, BarChart3 } from 'lucide-react';
 import EventSwitcher from './EventSwitcher';
 import { isViewerInviteEventScopedSession } from '../lib/viewerInviteContext';
 
@@ -69,14 +69,14 @@ function ProfileModal({ isOpen, onClose, user, userRole, onLogout, hideEventSwit
     setNotificationSettings(newState);
     
     if (newState) {
-      showSuccess('🔔 Notifications enabled! You\'ll receive updates about events and results.');
+      showSuccess('Notifications enabled. You will receive updates about events and results.');
     } else {
-      showInfo('🔕 Notifications disabled. You can re-enable them anytime.');
+      showInfo('Notifications disabled. You can re-enable them anytime.');
     }
   };
 
   const handleOpenDeviceSettings = () => {
-    showInfo('💡 Check your browser settings to allow notifications from woo-combine.com');
+    showInfo('Check your browser settings to allow notifications from woo-combine.com');
   };
 
   return (
@@ -451,7 +451,7 @@ export default function Navigation() {
                 title="View and analyze rankings by age group"
                 className="text-gray-700 hover:text-brand-primary font-medium transition whitespace-nowrap text-xs md:text-sm"
               >
-                📊 Rankings
+                <BarChart3 className="w-4 h-4 inline-block mr-1" /> Rankings
               </Link>
             )}
             {/* Keep Scorecards in primary workflow for coaches */}
@@ -610,7 +610,7 @@ export default function Navigation() {
                 onClick={(e) => handleRestrictedNav(e, '/players', 'Rankings')}
                 title="View and analyze rankings by age group"
               >
-                📊 Rankings
+                <BarChart3 className="w-4 h-4 inline-block mr-1" /> Rankings
               </Link>
             )}
             <Link 

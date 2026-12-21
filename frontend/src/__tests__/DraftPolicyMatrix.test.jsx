@@ -30,5 +30,16 @@ describe("draft frontend route policy matrix", () => {
       /path="\/draft\/join\/:inviteToken"[\s\S]*?element=\{<JoinDraft \/>}/m;
     expect(publicJoinRegex.test(source)).toBe(true);
   });
+
+  it("keeps standalone Woo Draft creation public", () => {
+    const publicNewDraftRegex =
+      /path="\/draft-v2\/new"[\s\S]*?element=\{<NewDraftPage \/>}/m;
+    expect(publicNewDraftRegex.test(source)).toBe(true);
+    const routeAnchor = 'path="/draft-v2/new"';
+    const routeIdx = source.indexOf(routeAnchor);
+    expect(routeIdx).toBeGreaterThan(-1);
+    const routeChunk = source.slice(routeIdx, routeIdx + 180);
+    expect(routeChunk).not.toContain("<RequireAuth");
+  });
 });
 
