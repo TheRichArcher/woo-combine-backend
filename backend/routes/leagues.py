@@ -47,9 +47,13 @@ def _validate_invited_event_scope(event_id: str, expected_league_id: str) -> Non
     event_data = event_doc.to_dict() or {}
     event_league_id = event_data.get("league_id")
     if event_league_id != expected_league_id:
-        raise HTTPException(status_code=400, detail="Invited event does not belong to this league")
+        raise HTTPException(
+            status_code=400, detail="Invited event does not belong to this league"
+        )
     if event_data.get("deleted_at"):
-        raise HTTPException(status_code=400, detail="Invited event is no longer available")
+        raise HTTPException(
+            status_code=400, detail="Invited event is no longer available"
+        )
 
 
 def _merge_event_scope(existing_ids, invited_event_id: str):
@@ -442,7 +446,9 @@ def join_league(
 
         member_ref = league_ref.collection("members").document(user_id)
         existing_member = member_ref.get()
-        existing_member_data = existing_member.to_dict() if existing_member.exists else {}
+        existing_member_data = (
+            existing_member.to_dict() if existing_member.exists else {}
+        )
 
         league_data = league_doc.to_dict()
         league_name = league_data.get("name", "Unknown League")
@@ -452,7 +458,9 @@ def join_league(
             user_memberships_ref = db.collection("user_memberships").document(user_id)
             user_memberships_doc = user_memberships_ref.get()
             memberships_data = (
-                (user_memberships_doc.to_dict() or {}) if user_memberships_doc.exists else {}
+                (user_memberships_doc.to_dict() or {})
+                if user_memberships_doc.exists
+                else {}
             )
             leagues_map = memberships_data.get("leagues", {})
             league_membership = leagues_map.get(resolved_league_id, {})
@@ -480,7 +488,9 @@ def join_league(
                     member_patch["role"] = scoped_role
                 batch.set(member_ref, member_patch, merge=True)
 
-                existing_scoped_ids = league_membership.get(scope_field, [])
+                existing_scoped_ids = league_membership.get(scope_field)
+                if not existing_scoped_ids:
+                    existing_scoped_ids = existing_member_data.get(scope_field, [])
                 merged_user_membership_ids = _merge_event_scope(
                     existing_scoped_ids, invited_event_id
                 )
@@ -489,7 +499,9 @@ def join_league(
                     "league_name": league_name,
                     scope_field: merged_user_membership_ids,
                 }
-                joined_at = league_membership.get("joined_at") or existing_member_data.get("joined_at")
+                joined_at = league_membership.get(
+                    "joined_at"
+                ) or existing_member_data.get("joined_at")
                 if joined_at:
                     membership_patch["joined_at"] = joined_at
                 batch.set(
@@ -553,8 +565,12 @@ def join_league(
 
         # Execute both operations atomically
         logging.info("[BATCH] Preparing to write membership to paths:")
-        logging.info(f"  1. {getattr(member_ref, 'path', f'leagues/{resolved_league_id}/members/{user_id}')}")
-        logging.info(f"  2. {getattr(user_memberships_ref, 'path', f'user_memberships/{user_id}')} (update)")
+        logging.info(
+            f"  1. {getattr(member_ref, 'path', f'leagues/{resolved_league_id}/members/{user_id}')}"
+        )
+        logging.info(
+            f"  2. {getattr(user_memberships_ref, 'path', f'user_memberships/{user_id}')} (update)"
+        )
 
         logging.info(
             f"[BATCH] Executing atomic join operation for user {user_id} in league {resolved_league_id}"

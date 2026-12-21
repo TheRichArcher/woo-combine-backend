@@ -5,9 +5,9 @@ def _seed_event_and_player(fake_db):
     fake_db.collection("events").document("event-1").set(
         {"name": "E1", "league_id": "league-1", "created_at": "2024-01-01T00:00:00Z"}
     )
-    fake_db.collection("events").document("event-1").collection("players").document("p1").set(
-        {"name": "Player One", "forty": 4.5}
-    )
+    fake_db.collection("events").document("event-1").collection("players").document(
+        "p1"
+    ).set({"name": "Player One", "forty": 4.5})
 
 
 def test_mobile_health(app_client):
@@ -19,12 +19,12 @@ def test_mobile_health(app_client):
 def test_mobile_combines_lists_events(app_client, fake_db, coach_headers):
     # Membership already set for coach-1 -> league-1
     fake_db.collection("leagues").document("league-1").set({"name": "L"})
-    fake_db.collection("leagues").document("league-1").collection("events").document("event-1").set(
-        {"name": "E1", "created_at": "2024-01-01T00:00:00Z"}
-    )
-    fake_db.collection("leagues").document("league-1").collection("events").document("event-2").set(
-        {"name": "E2", "created_at": "2024-01-02T00:00:00Z"}
-    )
+    fake_db.collection("leagues").document("league-1").collection("events").document(
+        "event-1"
+    ).set({"name": "E1", "created_at": "2024-01-01T00:00:00Z"})
+    fake_db.collection("leagues").document("league-1").collection("events").document(
+        "event-2"
+    ).set({"name": "E2", "created_at": "2024-01-02T00:00:00Z"})
 
     r = app_client.get("/api/mobile/combines", headers=coach_headers)
     assert r.status_code == 200, r.text
@@ -41,14 +41,16 @@ def test_mobile_roster_allows_valid_member(app_client, fake_db, coach_headers):
     assert r.json()["event_id"] == "event-1"
 
 
-def test_mobile_roster_blocks_unassigned_coach_event(app_client, fake_db, coach_headers):
+def test_mobile_roster_blocks_unassigned_coach_event(
+    app_client, fake_db, coach_headers
+):
     _seed_event_and_player(fake_db)
     fake_db.collection("events").document("event-2").set(
         {"name": "E2", "league_id": "league-1", "created_at": "2024-01-01T00:00:00Z"}
     )
-    fake_db.collection("events").document("event-2").collection("players").document("p2").set(
-        {"name": "Player Two", "forty": 4.6}
-    )
+    fake_db.collection("events").document("event-2").collection("players").document(
+        "p2"
+    ).set({"name": "Player Two", "forty": 4.6})
 
     r = app_client.get("/api/mobile/events/event-2/roster", headers=coach_headers)
     assert r.status_code == 403, r.text
@@ -88,7 +90,12 @@ def test_mobile_batch_drill_results_allows_valid_staff_member(
 ):
     _seed_event_and_player(fake_db)
     payload = [
-        {"player_id": "p1", "event_id": "event-1", "drill_key": "40m_dash", "value": 4.4}
+        {
+            "player_id": "p1",
+            "event_id": "event-1",
+            "drill_key": "40m_dash",
+            "value": 4.4,
+        }
     ]
 
     r = app_client.post(
@@ -114,9 +121,9 @@ def test_mobile_batch_drill_results_blocks_non_member_cross_event(app_client, fa
     fake_db.collection("events").document("event-2").set(
         {"name": "E2", "league_id": "league-2", "created_at": "2024-01-01T00:00:00Z"}
     )
-    fake_db.collection("events").document("event-2").collection("players").document("p2").set(
-        {"name": "Player Two", "forty": 4.8}
-    )
+    fake_db.collection("events").document("event-2").collection("players").document(
+        "p2"
+    ).set({"name": "Player Two", "forty": 4.8})
 
     uid = "coach-league1"
     fake_db.collection("users").document(uid).set(
@@ -128,10 +135,17 @@ def test_mobile_batch_drill_results_blocks_non_member_cross_event(app_client, fa
     token = make_jwt(uid=uid, email="coach1@example.com", email_verified=True)
     headers = {"Authorization": f"Bearer {token}"}
     payload = [
-        {"player_id": "p2", "event_id": "event-2", "drill_key": "40m_dash", "value": 4.3}
+        {
+            "player_id": "p2",
+            "event_id": "event-2",
+            "drill_key": "40m_dash",
+            "value": 4.3,
+        }
     ]
 
-    r = app_client.post("/api/mobile/drill-results/batch", json=payload, headers=headers)
+    r = app_client.post(
+        "/api/mobile/drill-results/batch", json=payload, headers=headers
+    )
     assert r.status_code == 403, r.text
 
     unchanged = (
@@ -157,10 +171,17 @@ def test_mobile_batch_drill_results_blocks_disallowed_role_member(app_client, fa
     token = make_jwt(uid=uid, email="viewer@example.com", email_verified=True)
     headers = {"Authorization": f"Bearer {token}"}
     payload = [
-        {"player_id": "p1", "event_id": "event-1", "drill_key": "40m_dash", "value": 4.2}
+        {
+            "player_id": "p1",
+            "event_id": "event-1",
+            "drill_key": "40m_dash",
+            "value": 4.2,
+        }
     ]
 
-    r = app_client.post("/api/mobile/drill-results/batch", json=payload, headers=headers)
+    r = app_client.post(
+        "/api/mobile/drill-results/batch", json=payload, headers=headers
+    )
     assert r.status_code == 403, r.text
 
     unchanged = (

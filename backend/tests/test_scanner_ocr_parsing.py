@@ -38,4 +38,3 @@ def test_pick_best_value_inch_jump():
     nums = [7.12, 30.0, 31.5, 300.0]
     val = _pick_best_value(nums, drill_type="Broad Jump")
     assert val in (30.0, 31.5)
-

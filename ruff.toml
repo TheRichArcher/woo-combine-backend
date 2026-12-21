@@ -1,9 +1,12 @@
 # Ruff configuration for woo-combine-backend
 # https://docs.astral.sh/ruff/configuration/
+#
+# Pin the historical default rule set (pycodestyle errors + pyflakes).
+# Newer Ruff releases enable a much larger default set; leaving select
+# unset made CI fail as soon as GitHub installed current Ruff.
 
 [lint]
-# Ignore rules that are too strict for now
-# TODO: Fix these incrementally
+select = ["E4", "E7", "E9", "F"]
 ignore = [
     "E402",  # Module level import not at top of file (inline imports for performance)
     "E701",  # Multiple statements on one line (used in data mapping)
@@ -11,9 +14,3 @@ ignore = [
     "F401",  # Unused imports (some are intentional preloads, noqa doesn't work with black multiline)
     "F841",  # Local variable assigned but never used (some are for future use)
 ]
-
-# Still enforce these critical rules:
-# F401 - Unused imports (catches dead code)
-# F821 - Undefined names (catches typos/bugs)
-# F811 - Redefinition of unused name
-# E999 - Syntax errors

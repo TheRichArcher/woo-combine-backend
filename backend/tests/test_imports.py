@@ -13,7 +13,9 @@ def _seed_event(fake_db, event_id="event-1", league_id="league-1"):
     )
 
 
-def test_parse_import_rejects_unsupported_format(app_client, fake_db, organizer_headers):
+def test_parse_import_rejects_unsupported_format(
+    app_client, fake_db, organizer_headers
+):
     _seed_event(fake_db)
 
     files = {
@@ -27,7 +29,9 @@ def test_parse_import_rejects_unsupported_format(app_client, fake_db, organizer_
     assert r.status_code == 400
 
 
-def test_parse_import_csv_happy_path(app_client, fake_db, monkeypatch, organizer_headers):
+def test_parse_import_csv_happy_path(
+    app_client, fake_db, monkeypatch, organizer_headers
+):
     _seed_event(fake_db)
 
     from backend.utils import importers
@@ -36,7 +40,9 @@ def test_parse_import_csv_happy_path(app_client, fake_db, monkeypatch, organizer
         importers.DataImporter,
         "parse_csv",
         lambda content, event_id=None, disabled_drills=None: SimpleNamespace(
-            valid_rows=[{"data": {"first_name": "P", "last_name": "1", "jersey_number": "1"}}],
+            valid_rows=[
+                {"data": {"first_name": "P", "last_name": "1", "jersey_number": "1"}}
+            ],
             errors=[],
             detected_sport="football",
             confidence="high",

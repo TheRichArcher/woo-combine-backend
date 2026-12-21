@@ -45,7 +45,9 @@ def _sync_player_current_score(player_ref, drill_type: str):
         .order_by("created_at", direction=firestore.Query.DESCENDING)
         .limit(1)
     )
-    latest_results = execute_with_timeout(lambda: list(latest_query.stream()), timeout=5)
+    latest_results = execute_with_timeout(
+        lambda: list(latest_query.stream()), timeout=5
+    )
 
     if latest_results:
         latest_value = latest_results[0].to_dict().get("value")
@@ -96,7 +98,9 @@ def list_drill_results(
         results_query = player_ref.collection("drill_results").order_by(
             "created_at", direction=firestore.Query.DESCENDING
         )
-        results_stream = execute_with_timeout(lambda: list(results_query.stream()), timeout=10)
+        results_stream = execute_with_timeout(
+            lambda: list(results_query.stream()), timeout=10
+        )
 
         results = []
         for doc in results_stream:
@@ -281,7 +285,9 @@ def update_drill_result(
         schema = get_event_schema(event_id)
         drill_def = next((d for d in schema.drills if d.key == drill_type), None)
         if not drill_def:
-            raise HTTPException(status_code=400, detail=f"Unknown drill type: {drill_type}")
+            raise HTTPException(
+                status_code=400, detail=f"Unknown drill type: {drill_type}"
+            )
 
         min_val = drill_def.min_value if drill_def.min_value is not None else 0
         max_val = drill_def.max_value if drill_def.max_value is not None else 9999

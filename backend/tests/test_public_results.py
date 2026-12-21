@@ -64,7 +64,9 @@ def test_results_lookup_uses_checkin_number_field(app_client, fake_db, monkeypat
     assert body["age_group"] == "U12"
 
 
-def test_results_lookup_rejects_ambiguous_checkin_number_matches(app_client, fake_db, monkeypatch):
+def test_results_lookup_rejects_ambiguous_checkin_number_matches(
+    app_client, fake_db, monkeypatch
+):
     _seed_event(fake_db)
 
     players_ref = fake_db.collection("events").document("event-1").collection("players")
@@ -117,7 +119,9 @@ def test_results_lookup_scopes_to_requested_event(app_client, fake_db, monkeypat
     _seed_event(fake_db, event_id="event-1")
     _seed_event(fake_db, event_id="event-2")
 
-    fake_db.collection("events").document("event-1").collection("players").document("p-1").set(
+    fake_db.collection("events").document("event-1").collection("players").document(
+        "p-1"
+    ).set(
         {
             "name": "Taylor Jordan",
             "last": "Jordan",
@@ -127,7 +131,9 @@ def test_results_lookup_scopes_to_requested_event(app_client, fake_db, monkeypat
             "scores": {},
         }
     )
-    fake_db.collection("events").document("event-2").collection("players").document("p-2").set(
+    fake_db.collection("events").document("event-2").collection("players").document(
+        "p-2"
+    ).set(
         {
             "name": "Morgan Jordan",
             "last": "Jordan",
@@ -161,10 +167,14 @@ def test_results_lookup_scopes_to_requested_event(app_client, fake_db, monkeypat
     assert r.json()["last_name"] == "Jordan"
 
 
-def test_results_lookup_name_fields_fallback_to_combined_name(app_client, fake_db, monkeypatch):
+def test_results_lookup_name_fields_fallback_to_combined_name(
+    app_client, fake_db, monkeypatch
+):
     _seed_event(fake_db)
 
-    fake_db.collection("events").document("event-1").collection("players").document("p-1").set(
+    fake_db.collection("events").document("event-1").collection("players").document(
+        "p-1"
+    ).set(
         {
             "name": "Casey Morgan",
             "number": 9,

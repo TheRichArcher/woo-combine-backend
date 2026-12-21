@@ -1,5 +1,12 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { logger } from '../utils/logger';
+import {
+  getDefaultWeightsFromTemplate,
+  getPresetsFromTemplate,
+} from '../constants/drillTemplates';
+
+const getDefaultWeights = (templateId) => getDefaultWeightsFromTemplate(templateId);
+const getDefaultWeightPresets = (templateId) => getPresetsFromTemplate(templateId);
 
 /**
  * Custom hook for managing drill weight adjustments and presets

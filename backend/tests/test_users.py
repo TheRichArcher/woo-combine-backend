@@ -24,18 +24,26 @@ def test_set_user_role_valid_and_invalid(app_client, fake_db):
     assert doc.to_dict().get("role") == "coach"
 
 
-def test_set_user_role_blocks_self_promotion_to_organizer(app_client, fake_db, coach_headers):
+def test_set_user_role_blocks_self_promotion_to_organizer(
+    app_client, fake_db, coach_headers
+):
     # Existing coach must not be able to self-promote to organizer.
-    r = app_client.post("/api/users/role", json={"role": "organizer"}, headers=coach_headers)
+    r = app_client.post(
+        "/api/users/role", json={"role": "organizer"}, headers=coach_headers
+    )
     assert r.status_code == 403, r.text
 
     coach_doc = fake_db.collection("users").document("coach-1").get()
     assert coach_doc.to_dict().get("role") == "coach"
 
 
-def test_set_user_role_blocks_new_user_from_self_assigning_organizer(app_client, fake_db):
+def test_set_user_role_blocks_new_user_from_self_assigning_organizer(
+    app_client, fake_db
+):
     uid = "new-organizer-attempt-1"
-    fake_db.collection("users").document(uid).set({"id": uid, "email": "new-org@example.com"})
+    fake_db.collection("users").document(uid).set(
+        {"id": uid, "email": "new-org@example.com"}
+    )
 
     from backend.tests.conftest import make_jwt
 
@@ -57,7 +65,9 @@ def test_set_user_role_rejects_disabled_user(app_client, fake_db, monkeypatch):
     fake_db.collection("users").document(uid).set(
         {"id": uid, "email": "disabled-role@example.com"}
     )
-    monkeypatch.setattr(auth_mod, "_is_user_disabled_cached", lambda _uid, _bucket: True)
+    monkeypatch.setattr(
+        auth_mod, "_is_user_disabled_cached", lambda _uid, _bucket: True
+    )
 
     token = make_jwt(uid=uid, email="disabled-role@example.com", email_verified=True)
     response = app_client.post(
@@ -70,7 +80,9 @@ def test_set_user_role_rejects_disabled_user(app_client, fake_db, monkeypatch):
     assert response.json()["detail"] == "User disabled"
 
 
-def test_set_user_role_simple_requires_authenticated_identity(app_client, fake_db, monkeypatch):
+def test_set_user_role_simple_requires_authenticated_identity(
+    app_client, fake_db, monkeypatch
+):
     monkeypatch.setenv("ENABLE_ROLE_SIMPLE", "true")
 
     # Missing auth header should be rejected.
@@ -86,7 +98,9 @@ def test_set_user_role_simple_requires_authenticated_identity(app_client, fake_d
         "Authorization": f"Bearer {token}",
         "User-Agent": "pytest-role-simple-authenticated",
     }
-    ok = app_client.post("/api/users/role-simple", json={"role": "coach"}, headers=headers)
+    ok = app_client.post(
+        "/api/users/role-simple", json={"role": "coach"}, headers=headers
+    )
     assert ok.status_code == 200, ok.text
 
     doc = fake_db.collection("users").document(uid).get()
@@ -101,7 +115,9 @@ def test_set_user_role_simple_disabled_by_default(app_client, fake_db):
     fake_db.collection("users").document(uid).set(
         {"id": uid, "email": "simple-disabled-env@example.com"}
     )
-    token = make_jwt(uid=uid, email="simple-disabled-env@example.com", email_verified=True)
+    token = make_jwt(
+        uid=uid, email="simple-disabled-env@example.com", email_verified=True
+    )
 
     response = app_client.post(
         "/api/users/role-simple",
@@ -204,7 +220,11 @@ def test_set_user_role_simple_blocks_organizer_self_demotion(
 
     uid = "simple-organizer-demotion-1"
     fake_db.collection("users").document(uid).set(
-        {"id": uid, "email": "simple-organizer-demotion@example.com", "role": "organizer"}
+        {
+            "id": uid,
+            "email": "simple-organizer-demotion@example.com",
+            "role": "organizer",
+        }
     )
     token = make_jwt(
         uid=uid, email="simple-organizer-demotion@example.com", email_verified=True
@@ -235,7 +255,9 @@ def test_debug_role_rejects_disabled_user(app_client, fake_db, monkeypatch):
     fake_db.collection("users").document(uid).set(
         {"id": uid, "email": "debug-disabled@example.com", "role": "coach"}
     )
-    monkeypatch.setattr(auth_mod, "_is_user_disabled_cached", lambda _uid, _bucket: True)
+    monkeypatch.setattr(
+        auth_mod, "_is_user_disabled_cached", lambda _uid, _bucket: True
+    )
     token = make_jwt(uid=uid, email="debug-disabled@example.com", email_verified=True)
 
     response = app_client.post(

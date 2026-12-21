@@ -1,9 +1,13 @@
-def _seed_event_and_player(fake_db, event_id="event-1", league_id="league-1", player_id="p1"):
+def _seed_event_and_player(
+    fake_db, event_id="event-1", league_id="league-1", player_id="p1"
+):
     fake_db.collection("leagues").document(league_id).set({"name": "L"})
-    fake_db.collection("events").document(event_id).set({"name": "E", "league_id": league_id})
-    fake_db.collection("events").document(event_id).collection("players").document(player_id).set(
-        {"name": "Player"}
+    fake_db.collection("events").document(event_id).set(
+        {"name": "E", "league_id": league_id}
     )
+    fake_db.collection("events").document(event_id).collection("players").document(
+        player_id
+    ).set({"name": "Player"})
 
 
 def test_add_and_list_evaluators(app_client, fake_db, coach_headers):

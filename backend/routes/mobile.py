@@ -15,7 +15,10 @@ import logging
 from ..auth import get_current_user
 from ..firestore_client import db
 from ..utils.database import execute_with_timeout
-from ..utils.authorization import ensure_event_access, _extract_membership_scoped_event_ids
+from ..utils.authorization import (
+    ensure_event_access,
+    _extract_membership_scoped_event_ids,
+)
 from ..utils.event_schema import get_event_schema
 from ..utils.lock_validation import check_write_permission
 
@@ -104,7 +107,10 @@ async def get_user_combines(current_user=Depends(get_current_user)):
                     # Skip soft-deleted events
                     if event_data.get("deleted_at"):
                         continue
-                    if membership_role == "coach" and event_doc.id not in scoped_event_ids:
+                    if (
+                        membership_role == "coach"
+                        and event_doc.id not in scoped_event_ids
+                    ):
                         continue
                     if scoped_event_ids and event_doc.id not in scoped_event_ids:
                         continue
@@ -142,9 +148,7 @@ async def get_user_combines(current_user=Depends(get_current_user)):
                             "live_entry_active": event_data.get(
                                 "live_entry_active", False
                             ),
-                            "user_role": (
-                                membership_role
-                            ),
+                            "user_role": (membership_role),
                         }
                     )
 
@@ -318,7 +322,9 @@ async def submit_batch_drill_results(
         user_id = current_user["uid"]
 
         # Authorize all referenced events up front to prevent cross-event writes.
-        event_ids = {result.get("event_id") for result in results if result.get("event_id")}
+        event_ids = {
+            result.get("event_id") for result in results if result.get("event_id")
+        }
         if not event_ids:
             raise HTTPException(
                 status_code=400, detail="At least one valid event_id is required"
@@ -343,7 +349,9 @@ async def submit_batch_drill_results(
                 raise HTTPException(
                     status_code=400, detail=f"No schema found for event {event_id}"
                 )
-            allowed_drill_keys_by_event[event_id] = {drill.key for drill in schema.drills}
+            allowed_drill_keys_by_event[event_id] = {
+                drill.key for drill in schema.drills
+            }
 
         submitted = 0
         errors = []

@@ -1,7 +1,9 @@
 from backend.tests.conftest import make_jwt
 
 
-def test_create_league_creates_membership_and_returns_id(app_client, fake_db, organizer_headers):
+def test_create_league_creates_membership_and_returns_id(
+    app_client, fake_db, organizer_headers
+):
     r = app_client.post(
         "/api/leagues/",
         json={"name": "My League"},
@@ -61,7 +63,9 @@ def test_join_league_persists_viewer_event_scope(app_client, fake_db):
     fake_db.collection("users").document(uid).set(
         {"id": uid, "email": "viewer1@example.com", "role": "viewer"}
     )
-    headers = {"Authorization": f"Bearer {make_jwt(uid=uid, email='viewer1@example.com', email_verified=True)}"}
+    headers = {
+        "Authorization": f"Bearer {make_jwt(uid=uid, email='viewer1@example.com', email_verified=True)}"
+    }
 
     r = app_client.post(
         "/api/leagues/join/league-1",
@@ -81,7 +85,9 @@ def test_join_league_persists_coach_event_scope(app_client, fake_db):
     fake_db.collection("users").document(uid).set(
         {"id": uid, "email": "coach1@example.com", "role": "coach"}
     )
-    headers = {"Authorization": f"Bearer {make_jwt(uid=uid, email='coach1@example.com', email_verified=True)}"}
+    headers = {
+        "Authorization": f"Bearer {make_jwt(uid=uid, email='coach1@example.com', email_verified=True)}"
+    }
 
     r = app_client.post(
         "/api/leagues/join/league-1",
@@ -111,7 +117,9 @@ def test_join_league_event_code_scopes_coach_to_event(app_client, fake_db):
     fake_db.collection("users").document(uid).set(
         {"id": uid, "email": "eventcoach@example.com", "role": "coach"}
     )
-    headers = {"Authorization": f"Bearer {make_jwt(uid=uid, email='eventcoach@example.com', email_verified=True)}"}
+    headers = {
+        "Authorization": f"Bearer {make_jwt(uid=uid, email='eventcoach@example.com', email_verified=True)}"
+    }
 
     r = app_client.post(
         "/api/leagues/join/event-1",
@@ -151,7 +159,9 @@ def test_join_league_coach_requires_event_invite(app_client, fake_db):
     fake_db.collection("users").document(uid).set(
         {"id": uid, "email": "coach-noscope@example.com", "role": "coach"}
     )
-    headers = {"Authorization": f"Bearer {make_jwt(uid=uid, email='coach-noscope@example.com', email_verified=True)}"}
+    headers = {
+        "Authorization": f"Bearer {make_jwt(uid=uid, email='coach-noscope@example.com', email_verified=True)}"
+    }
 
     r = app_client.post(
         "/api/leagues/join/league-1",
@@ -172,7 +182,9 @@ def test_join_league_existing_coach_creates_user_membership_scope(app_client, fa
     fake_db.collection("users").document(uid).set(
         {"id": uid, "email": "legacycoach@example.com", "role": "coach"}
     )
-    fake_db.collection("leagues").document("league-1").collection("members").document(uid).set(
+    fake_db.collection("leagues").document("league-1").collection("members").document(
+        uid
+    ).set(
         {
             "role": "coach",
             "email": "legacycoach@example.com",
@@ -194,7 +206,9 @@ def test_join_league_existing_coach_creates_user_membership_scope(app_client, fa
 
     user_membership_doc = fake_db.collection("user_memberships").document(uid).get()
     assert user_membership_doc.exists
-    league_membership = (user_membership_doc.to_dict().get("leagues") or {}).get("league-1") or {}
+    league_membership = (user_membership_doc.to_dict().get("leagues") or {}).get(
+        "league-1"
+    ) or {}
     assert league_membership.get("role") == "coach"
     assert set(league_membership.get("coach_event_ids") or []) == {
         "event-legacy",
@@ -202,7 +216,9 @@ def test_join_league_existing_coach_creates_user_membership_scope(app_client, fa
     }
 
 
-def test_join_league_existing_member_uses_fast_path_role_for_scope_sync(app_client, fake_db):
+def test_join_league_existing_member_uses_fast_path_role_for_scope_sync(
+    app_client, fake_db
+):
     fake_db.collection("leagues").document("league-1").set({"name": "Seed"})
     fake_db.collection("events").document("event-1").set(
         {"name": "Invited Event", "league_id": "league-1"}
@@ -212,7 +228,9 @@ def test_join_league_existing_member_uses_fast_path_role_for_scope_sync(app_clie
         {"id": uid, "email": "legacymissing@example.com", "role": "coach"}
     )
     # Legacy member doc exists but role field is missing/invalid.
-    fake_db.collection("leagues").document("league-1").collection("members").document(uid).set(
+    fake_db.collection("leagues").document("league-1").collection("members").document(
+        uid
+    ).set(
         {
             "email": "legacymissing@example.com",
             "coach_event_ids": ["event-legacy"],
@@ -255,7 +273,9 @@ def test_join_league_existing_member_uses_fast_path_role_for_scope_sync(app_clie
     assert set(member_data.get("coach_event_ids") or []) == {"event-legacy", "event-1"}
 
     user_membership_doc = fake_db.collection("user_memberships").document(uid).get()
-    league_membership = (user_membership_doc.to_dict().get("leagues") or {}).get("league-1") or {}
+    league_membership = (user_membership_doc.to_dict().get("leagues") or {}).get(
+        "league-1"
+    ) or {}
     assert league_membership.get("role") == "coach"
     assert set(league_membership.get("coach_event_ids") or []) == {
         "event-legacy",

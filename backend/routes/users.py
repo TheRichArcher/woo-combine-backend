@@ -394,7 +394,6 @@ async def set_user_role_simple(
 
         logging.info(f"[SIMPLE-ROLE] Setting role {role} for user {uid}")
 
-
         # Direct Firestore operation
         try:
             db = get_firestore_client()

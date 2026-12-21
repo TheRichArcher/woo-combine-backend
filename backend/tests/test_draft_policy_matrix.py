@@ -2,11 +2,15 @@ from backend.tests.conftest import make_jwt
 
 
 def _headers(uid: str, email: str):
-    return {"Authorization": f"Bearer {make_jwt(uid=uid, email=email, email_verified=True)}"}
+    return {
+        "Authorization": f"Bearer {make_jwt(uid=uid, email=email, email_verified=True)}"
+    }
 
 
 def _seed_user(fake_db, uid: str, email: str, role: str, leagues: dict | None = None):
-    fake_db.collection("users").document(uid).set({"id": uid, "email": email, "role": role})
+    fake_db.collection("users").document(uid).set(
+        {"id": uid, "email": email, "role": role}
+    )
     if leagues is not None:
         fake_db.collection("user_memberships").document(uid).set({"leagues": leagues})
 
@@ -89,7 +93,10 @@ def test_draft_policy_matrix_list_and_mutation_access(app_client, fake_db):
 
     coach_list = app_client.get("/api/drafts", headers=coach_headers)
     assert coach_list.status_code == 200
-    assert {d["id"] for d in coach_list.json()} == {"draft-league-1", "draft-coach-owned"}
+    assert {d["id"] for d in coach_list.json()} == {
+        "draft-league-1",
+        "draft-coach-owned",
+    }
 
     viewer_list = app_client.get("/api/drafts", headers=viewer_headers)
     assert viewer_list.status_code == 200
@@ -105,22 +112,29 @@ def test_draft_policy_matrix_list_and_mutation_access(app_client, fake_db):
 
     # Mutation policy (admin-only per draft).
     org_patch = app_client.patch(
-        "/api/drafts/draft-league-1", headers=org_headers, json={"name": "Org Updated Draft"}
+        "/api/drafts/draft-league-1",
+        headers=org_headers,
+        json={"name": "Org Updated Draft"},
     )
     assert org_patch.status_code == 200
 
     coach_patch_not_owner = app_client.patch(
-        "/api/drafts/draft-league-1", headers=coach_headers, json={"name": "Coach Blocked"}
+        "/api/drafts/draft-league-1",
+        headers=coach_headers,
+        json={"name": "Coach Blocked"},
     )
     assert coach_patch_not_owner.status_code == 403
 
     coach_patch_owner = app_client.patch(
-        "/api/drafts/draft-coach-owned", headers=coach_headers, json={"name": "Coach Owned Update"}
+        "/api/drafts/draft-coach-owned",
+        headers=coach_headers,
+        json={"name": "Coach Owned Update"},
     )
     assert coach_patch_owner.status_code == 200
 
     viewer_patch = app_client.patch(
-        "/api/drafts/draft-league-1", headers=viewer_headers, json={"name": "Viewer Blocked"}
+        "/api/drafts/draft-league-1",
+        headers=viewer_headers,
+        json={"name": "Viewer Blocked"},
     )
     assert viewer_patch.status_code == 403
-

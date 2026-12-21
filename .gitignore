@@ -52,6 +52,8 @@ coverage.xml
 *.cover
 .hypothesis/
 .pytest_cache/
+frontend/junit.xml
+junit.xml
 
 # Translations
 *.mo
@@ -130,3 +132,9 @@ alembic/script.py.mako
 service-account.json
 tosh-credentials.md
 .venv/
+
+# Local test harness runtime files
+.harness/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log

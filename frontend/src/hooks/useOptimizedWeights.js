@@ -259,7 +259,6 @@ export function useOptimizedWeights(players = [], drills, presets = {}) {
     handleWeightChange,
     applyPreset,
     batchUpdateWeights,
-    setSliderWeights, // Export for backward compatibility
     persistSliderWeights, // Export for backward compatibility
     
     // Rankings data

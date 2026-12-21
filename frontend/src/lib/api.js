@@ -11,8 +11,9 @@ import { evaluate403ContextPolicy } from './contextClearPolicy';
 // Resolve base URL in both Vite (build-time) and Jest/node environments
 const resolveBaseUrl = () => {
   // Prefer Vite-injected env at build time (production frontend)
-  if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE) {
-    return import.meta.env.VITE_API_BASE;
+  const viteBase = import.meta.env?.VITE_API_BASE;
+  if (viteBase) {
+    return viteBase;
   }
   // Jest/node fallback for tests or server-side tooling
   if (typeof process !== 'undefined' && process.env && process.env.VITE_API_BASE) {
@@ -508,7 +509,7 @@ api.interceptors.response.use(
         const waitMsg = retryAfter ? `Please wait ${retryAfter} seconds and try again.` : 'Please slow down and try again.';
         apiLogger.warn('Rate limit exceeded. ' + waitMsg);
       }
-    } catch {}
+    } catch { /* ignore */ }
 
     // Handle 403 Forbidden - Clear stale state (e.g. removed from league)
     if (error.response?.status === 403) {
@@ -549,7 +550,7 @@ api.interceptors.response.use(
         apiLogger.warn('401 Session too old - forcing re-authentication');
         cancelInFlightRequests('stale-session logout');
         clearLocalAuthState();
-        try { signOut(auth).catch(() => {}); } catch {}
+        try { signOut(auth).catch(() => {}); } catch { /* ignore */ }
         broadcastLogout();
         markSessionStale();
         emitSessionExpired();
@@ -591,11 +592,11 @@ api.interceptors.response.use(
             if (refreshFailed) {
               apiLogger.warn('Token refresh after 401 failed - forcing logout');
               // On refresh failure: sign out and trigger global session-expired modal
-              try { signOut(auth).catch(() => {}); broadcastLogout(); } catch {}
+              try { signOut(auth).catch(() => {}); broadcastLogout(); } catch { /* ignore */ }
               try {
                 markSessionStale();
                 emitSessionExpired();
-              } catch {}
+              } catch { /* ignore */ }
             } else {
               // Permission issue, not auth failure - let component handle it
               apiLogger.info('401 after token refresh but auth still valid - likely permission/context issue');
@@ -608,7 +609,7 @@ api.interceptors.response.use(
       // This prevents logout loops when user has valid auth but wrong context
       if (!auth.currentUser) {
         apiLogger.warn('401 with no current user - forcing logout');
-        try { signOut(auth).catch(() => {}); } catch {}
+        try { signOut(auth).catch(() => {}); } catch { /* ignore */ }
         broadcastLogout();
         markSessionStale();
         emitSessionExpired();
@@ -652,7 +653,7 @@ api.interceptors.response.use(
       console.warn('[API] 403 Forbidden - applying late context clear policy');
       try {
         apply403ContextPolicy(error, 'late-403-handler');
-      } catch {}
+      } catch { /* ignore */ }
       
       // Continue to reject so UI can show error if needed
       return Promise.reject(error);

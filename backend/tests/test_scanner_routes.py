@@ -1,7 +1,11 @@
 def _seed_event(fake_db, event_id="event-1", league_id="league-1"):
     fake_db.collection("leagues").document(league_id).set({"name": "League"})
     fake_db.collection("events").document(event_id).set(
-        {"name": "Scanner Event", "league_id": league_id, "created_at": "2024-01-01T00:00:00Z"}
+        {
+            "name": "Scanner Event",
+            "league_id": league_id,
+            "created_at": "2024-01-01T00:00:00Z",
+        }
     )
 
 
@@ -16,7 +20,9 @@ def test_scanner_ocr_rejects_non_image(app_client, fake_db, coach_headers):
     assert r.status_code == 400
 
 
-def test_scanner_ocr_success_picks_value(app_client, fake_db, monkeypatch, coach_headers):
+def test_scanner_ocr_success_picks_value(
+    app_client, fake_db, monkeypatch, coach_headers
+):
     from backend.utils import ocr as ocr_mod
 
     _seed_event(fake_db)

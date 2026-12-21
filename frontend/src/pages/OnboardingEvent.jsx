@@ -34,38 +34,7 @@ export default function OnboardingEvent() {
   const { selectedEvent } = useEvent();
   const { user, userRole, leagues, selectedLeagueId } = useAuth();
   const { notifyPlayerAdded, notifyPlayersUploaded, notifyError, showSuccess, showError, showInfo } = useToast();
-  
-  // Enhanced auth check with loading state
-  if (!user) {
-    return <LoadingScreen title="Checking authentication..." subtitle="Please wait while we verify your access" size="large" />;
-  }
-  
-  if (!userRole) {
-    return <LoadingScreen title="Loading your role..." subtitle="Setting up your account permissions" size="large" />;
-  }
-  
-  // Redirect non-organizers safely via effect to avoid hook order issues
-  useEffect(() => {
-    if (userRole && userRole !== 'organizer') {
-      navigate('/dashboard');
-    }
-  }, [userRole, navigate]);
-  if (userRole !== 'organizer') {
-    return <LoadingScreen title="Redirecting..." subtitle="Taking you to your dashboard" size="medium" />;
-  }
 
-  const organizerMissingLeague = userRole === 'organizer' && (!selectedLeagueId || selectedLeagueId.trim() === '');
-  if (organizerMissingLeague) {
-    const hasExistingLeagues = Array.isArray(leagues) && leagues.length > 0;
-    return (
-      <LoadingScreen
-        title={hasExistingLeagues ? "Choose a league to continue" : "Create your league to continue"}
-        subtitle={hasExistingLeagues ? "Redirecting you to your league list" : "Redirecting you to the Create League step"}
-        size="large"
-      />
-    );
-  }
-  
   // Multi-step wizard state
   const [currentStep, setCurrentStep] = useState(1);
   const [createdEvent, setCreatedEvent] = useState(null);
@@ -179,6 +148,13 @@ export default function OnboardingEvent() {
       fetchEventData();
     }
   }, [createdEvent, fetchEventData]);
+
+  // Redirect non-organizers safely via effect to avoid hook order issues
+  useEffect(() => {
+    if (userRole && userRole !== 'organizer') {
+      navigate('/dashboard');
+    }
+  }, [userRole, navigate]);
 
   // Auto-advance REMOVED to prevent skipping the Sport Selection step.
   // Users will see the "Continue" button in Step 1 if an event is already selected.
@@ -439,6 +415,31 @@ export default function OnboardingEvent() {
     setImportIntent(intent);
     setShowImportModal(true);
   };
+
+  // Enhanced auth check with loading state. These returns stay after every hook.
+  if (!user) {
+    return <LoadingScreen title="Checking authentication..." subtitle="Please wait while we verify your access" size="large" />;
+  }
+
+  if (!userRole) {
+    return <LoadingScreen title="Loading your role..." subtitle="Setting up your account permissions" size="large" />;
+  }
+
+  if (userRole !== 'organizer') {
+    return <LoadingScreen title="Redirecting..." subtitle="Taking you to your dashboard" size="medium" />;
+  }
+
+  const organizerMissingLeague = userRole === 'organizer' && (!selectedLeagueId || selectedLeagueId.trim() === '');
+  if (organizerMissingLeague) {
+    const hasExistingLeagues = Array.isArray(leagues) && leagues.length > 0;
+    return (
+      <LoadingScreen
+        title={hasExistingLeagues ? "Choose a league to continue" : "Create your league to continue"}
+        subtitle={hasExistingLeagues ? "Redirecting you to your league list" : "Redirecting you to the Create League step"}
+        size="large"
+      />
+    );
+  }
 
   // STEP 1: Event Creation
   if (currentStep === 1) {

@@ -619,7 +619,7 @@ function parseJwtPayload(token) {
       try {
         initialPath = window.location?.pathname || '/';
         initialSearch = window.location?.search || '';
-      } catch {}
+      } catch { /* ignore */ }
       const verificationBridgeRoutes = ['/email-action', '/__/auth/action', '/__auth/action'];
       const isFirebaseVerifyTab = initialPath === '/verify-email' && initialSearch.includes('fromFirebase=1');
       const isVerificationBridgeRoute = isFirebaseVerifyTab || verificationBridgeRoutes.some(route => initialPath.startsWith(route));
@@ -720,7 +720,7 @@ function parseJwtPayload(token) {
           // Now always go through normal initialization to ensure proper state sync
           authLogger.debug('Login detected - proceeding with normal initialization flow');
         }
-      } catch {}
+      } catch { /* ignore */ }
       
       // (Moved email verification check to top of flow)
       

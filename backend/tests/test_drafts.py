@@ -1,7 +1,9 @@
 from backend.tests.conftest import make_jwt
 
 
-def _seed_draft_and_team(fake_db, *, draft_id="draft-1", team_id="team-1", created_by="org-1"):
+def _seed_draft_and_team(
+    fake_db, *, draft_id="draft-1", team_id="team-1", created_by="org-1"
+):
     fake_db.collection("drafts").document(draft_id).set(
         {
             "id": draft_id,
@@ -129,7 +131,9 @@ def test_create_standalone_draft_ignores_global_organizer_without_membership(
     assert r.status_code == 403, r.text
 
 
-def test_create_event_linked_draft_allows_coach_member(app_client, fake_db, coach_headers):
+def test_create_event_linked_draft_allows_coach_member(
+    app_client, fake_db, coach_headers
+):
     fake_db.collection("events").document("event-1").set(
         {"id": "event-1", "name": "Event 1", "league_id": "league-1"}
     )
@@ -267,8 +271,12 @@ def test_update_team_blocks_outsider_non_member(app_client, fake_db):
 def test_update_team_blocks_mismatched_team_and_draft_ids(
     app_client, fake_db, organizer_headers
 ):
-    _seed_draft_and_team(fake_db, draft_id="draft-1", team_id="team-1", created_by="org-1")
-    _seed_draft_and_team(fake_db, draft_id="draft-2", team_id="team-2", created_by="org-1")
+    _seed_draft_and_team(
+        fake_db, draft_id="draft-1", team_id="team-1", created_by="org-1"
+    )
+    _seed_draft_and_team(
+        fake_db, draft_id="draft-2", team_id="team-2", created_by="org-1"
+    )
 
     r = app_client.patch(
         "/api/drafts/draft-1/teams/team-2",
@@ -279,7 +287,9 @@ def test_update_team_blocks_mismatched_team_and_draft_ids(
     assert r.status_code == 400, r.text
 
 
-def test_list_drafts_member_sees_only_accessible_league(app_client, fake_db, coach_headers):
+def test_list_drafts_member_sees_only_accessible_league(
+    app_client, fake_db, coach_headers
+):
     fake_db.collection("drafts").document("draft-league-1").set(
         {
             "id": "draft-league-1",
@@ -306,7 +316,9 @@ def test_list_drafts_member_sees_only_accessible_league(app_client, fake_db, coa
     assert draft_ids == {"draft-league-1"}
 
 
-def test_list_drafts_organizer_can_list_accessible_league(app_client, fake_db, organizer_headers):
+def test_list_drafts_organizer_can_list_accessible_league(
+    app_client, fake_db, organizer_headers
+):
     fake_db.collection("drafts").document("draft-league-1").set(
         {
             "id": "draft-league-1",
@@ -388,10 +400,12 @@ def test_list_drafts_coach_with_explicit_access_still_sees_draft(app_client, fak
 
     r = app_client.get("/api/drafts", headers=headers)
     assert r.status_code == 200, r.text
-    assert r.json() == []
+    assert {d["id"] for d in r.json()} == {"draft-explicit-coach"}
 
 
-def test_list_drafts_viewer_with_coach_assignment_sees_league_draft(app_client, fake_db):
+def test_list_drafts_viewer_with_coach_assignment_sees_league_draft(
+    app_client, fake_db
+):
     fake_db.collection("drafts").document("draft-explicit-viewer").set(
         {
             "id": "draft-explicit-viewer",
@@ -531,7 +545,9 @@ def test_standalone_draft_outsider_is_forbidden(app_client, fake_db):
     assert r.status_code == 403, r.text
 
 
-def test_league_backed_draft_membership_behavior_unchanged(app_client, fake_db, coach_headers):
+def test_league_backed_draft_membership_behavior_unchanged(
+    app_client, fake_db, coach_headers
+):
     draft_id = "league-draft-1"
     fake_db.collection("drafts").document(draft_id).set(
         {
@@ -559,7 +575,9 @@ def test_league_backed_draft_membership_behavior_unchanged(app_client, fake_db, 
     assert denied.status_code == 403, denied.text
 
 
-def test_rankings_authorized_user_can_read_and_write(app_client, fake_db, coach_headers):
+def test_rankings_authorized_user_can_read_and_write(
+    app_client, fake_db, coach_headers
+):
     draft_id = "rankings-draft-1"
     fake_db.collection("drafts").document(draft_id).set(
         {
@@ -571,7 +589,9 @@ def test_rankings_authorized_user_can_read_and_write(app_client, fake_db, coach_
         }
     )
 
-    read_before = app_client.get(f"/api/drafts/{draft_id}/rankings", headers=coach_headers)
+    read_before = app_client.get(
+        f"/api/drafts/{draft_id}/rankings", headers=coach_headers
+    )
     assert read_before.status_code == 200, read_before.text
     assert read_before.json()["ranked_player_ids"] == []
 
@@ -597,13 +617,19 @@ def test_rankings_outsider_read_blocked(app_client, fake_db):
     )
     outsider_uid = "rankings-outsider-read-1"
     fake_db.collection("users").document(outsider_uid).set(
-        {"id": outsider_uid, "email": "rankings-outsider-read@example.com", "role": "viewer"}
+        {
+            "id": outsider_uid,
+            "email": "rankings-outsider-read@example.com",
+            "role": "viewer",
+        }
     )
     outsider_headers = {
         "Authorization": f"Bearer {make_jwt(uid=outsider_uid, email='rankings-outsider-read@example.com', email_verified=True)}"
     }
 
-    denied = app_client.get(f"/api/drafts/{draft_id}/rankings", headers=outsider_headers)
+    denied = app_client.get(
+        f"/api/drafts/{draft_id}/rankings", headers=outsider_headers
+    )
     assert denied.status_code == 403, denied.text
 
 
@@ -620,7 +646,11 @@ def test_rankings_outsider_write_blocked_and_not_persisted(app_client, fake_db):
     )
     outsider_uid = "rankings-outsider-write-1"
     fake_db.collection("users").document(outsider_uid).set(
-        {"id": outsider_uid, "email": "rankings-outsider-write@example.com", "role": "viewer"}
+        {
+            "id": outsider_uid,
+            "email": "rankings-outsider-write@example.com",
+            "role": "viewer",
+        }
     )
     outsider_headers = {
         "Authorization": f"Bearer {make_jwt(uid=outsider_uid, email='rankings-outsider-write@example.com', email_verified=True)}"
@@ -859,7 +889,9 @@ def test_viewer_cannot_create_trade_even_if_offering_team_assigned(app_client, f
     assert r.status_code == 403, r.text
 
 
-def test_admin_can_still_trigger_auto_pick_mutation(app_client, fake_db, organizer_headers):
+def test_admin_can_still_trigger_auto_pick_mutation(
+    app_client, fake_db, organizer_headers
+):
     draft_id = "admin-auto-allowed-draft"
     _seed_active_pickable_draft(
         fake_db,
@@ -902,7 +934,9 @@ def test_team_owner_coach_can_make_pick(app_client, fake_db, coach_headers):
     assert r.json()["pick_type"] == "manual"
 
 
-def test_manual_pick_assigns_entire_sibling_group(app_client, fake_db, organizer_headers):
+def test_manual_pick_assigns_entire_sibling_group(
+    app_client, fake_db, organizer_headers
+):
     draft_id = "sibling-pick-draft"
     team_id = "sibling-pick-team"
     _seed_active_pickable_draft(
@@ -919,7 +953,9 @@ def test_manual_pick_assigns_entire_sibling_group(app_client, fake_db, organizer
         {"event_id": "event-1", "event_ids": ["event-1"], "num_rounds": 2}
     )
 
-    fake_db.collection("events").document("event-1").collection("players").document("sib-1").set(
+    fake_db.collection("events").document("event-1").collection("players").document(
+        "sib-1"
+    ).set(
         {
             "id": "sib-1",
             "name": "Alex Smith",
@@ -928,7 +964,9 @@ def test_manual_pick_assigns_entire_sibling_group(app_client, fake_db, organizer
             "forceSameTeamWithSibling": True,
         }
     )
-    fake_db.collection("events").document("event-1").collection("players").document("sib-2").set(
+    fake_db.collection("events").document("event-1").collection("players").document(
+        "sib-2"
+    ).set(
         {
             "id": "sib-2",
             "name": "Avery Smith",
@@ -974,9 +1012,16 @@ def test_manual_pick_rejects_sibling_unit_when_slots_insufficient(
         {"id": "event-cap", "name": "Event Cap", "league_id": "league-1"}
     )
     fake_db.collection("drafts").document(draft_id).update(
-        {"event_id": "event-cap", "event_ids": ["event-cap"], "num_rounds": 1, "num_teams": 1}
+        {
+            "event_id": "event-cap",
+            "event_ids": ["event-cap"],
+            "num_rounds": 1,
+            "num_teams": 1,
+        }
     )
-    fake_db.collection("events").document("event-cap").collection("players").document("sib-cap-1").set(
+    fake_db.collection("events").document("event-cap").collection("players").document(
+        "sib-cap-1"
+    ).set(
         {
             "id": "sib-cap-1",
             "name": "Cap One",
@@ -985,7 +1030,9 @@ def test_manual_pick_rejects_sibling_unit_when_slots_insufficient(
             "forceSameTeamWithSibling": True,
         }
     )
-    fake_db.collection("events").document("event-cap").collection("players").document("sib-cap-2").set(
+    fake_db.collection("events").document("event-cap").collection("players").document(
+        "sib-cap-2"
+    ).set(
         {
             "id": "sib-cap-2",
             "name": "Cap Two",
@@ -1004,9 +1051,7 @@ def test_manual_pick_rejects_sibling_unit_when_slots_insufficient(
     assert "not enough remaining draft slots" in r.json().get("detail", "")
 
     picks = list(
-        fake_db.collection("draft_picks")
-        .where("draft_id", "==", draft_id)
-        .stream()
+        fake_db.collection("draft_picks").where("draft_id", "==", draft_id).stream()
     )
     assert len(picks) == 0
 
@@ -1025,7 +1070,12 @@ def test_manual_pick_rejects_when_sibling_already_on_other_team_without_partial_
         team_coach_user_id="coach-1",
     )
     fake_db.collection("draft_teams").document(team2).set(
-        {"id": team2, "draft_id": draft_id, "team_name": "Team Two", "coach_user_id": "coach-2"}
+        {
+            "id": team2,
+            "draft_id": draft_id,
+            "team_name": "Team Two",
+            "coach_user_id": "coach-2",
+        }
     )
     fake_db.collection("drafts").document(draft_id).update(
         {"num_teams": 2, "num_rounds": 3, "team_order": [team1, team2]}
@@ -1036,7 +1086,9 @@ def test_manual_pick_rejects_when_sibling_already_on_other_team_without_partial_
     fake_db.collection("drafts").document(draft_id).update(
         {"event_id": "event-hard", "event_ids": ["event-hard"]}
     )
-    fake_db.collection("events").document("event-hard").collection("players").document("sib-hard-1").set(
+    fake_db.collection("events").document("event-hard").collection("players").document(
+        "sib-hard-1"
+    ).set(
         {
             "id": "sib-hard-1",
             "name": "Hard One",
@@ -1045,7 +1097,9 @@ def test_manual_pick_rejects_when_sibling_already_on_other_team_without_partial_
             "forceSameTeamWithSibling": True,
         }
     )
-    fake_db.collection("events").document("event-hard").collection("players").document("sib-hard-2").set(
+    fake_db.collection("events").document("event-hard").collection("players").document(
+        "sib-hard-2"
+    ).set(
         {
             "id": "sib-hard-2",
             "name": "Hard Two",
@@ -1107,7 +1161,9 @@ def test_auto_pick_rejects_sibling_unit_when_slots_insufficient_without_partial_
             "num_teams": 1,
         }
     )
-    fake_db.collection("events").document("event-auto-cap").collection("players").document("sib-auto-cap-1").set(
+    fake_db.collection("events").document("event-auto-cap").collection(
+        "players"
+    ).document("sib-auto-cap-1").set(
         {
             "id": "sib-auto-cap-1",
             "name": "Auto Cap One",
@@ -1116,7 +1172,9 @@ def test_auto_pick_rejects_sibling_unit_when_slots_insufficient_without_partial_
             "forceSameTeamWithSibling": True,
         }
     )
-    fake_db.collection("events").document("event-auto-cap").collection("players").document("sib-auto-cap-2").set(
+    fake_db.collection("events").document("event-auto-cap").collection(
+        "players"
+    ).document("sib-auto-cap-2").set(
         {
             "id": "sib-auto-cap-2",
             "name": "Auto Cap Two",
@@ -1131,9 +1189,7 @@ def test_auto_pick_rejects_sibling_unit_when_slots_insufficient_without_partial_
     assert "not enough remaining draft slots" in r.json().get("detail", "")
 
     picks = list(
-        fake_db.collection("draft_picks")
-        .where("draft_id", "==", draft_id)
-        .stream()
+        fake_db.collection("draft_picks").where("draft_id", "==", draft_id).stream()
     )
     assert len(picks) == 0
 
@@ -1162,7 +1218,9 @@ def test_manual_pick_rejects_when_team_cap_would_be_exceeded(
             "max_players_per_team": 1,
         }
     )
-    fake_db.collection("events").document("event-team-cap").collection("players").document("team-cap-p1").set(
+    fake_db.collection("events").document("event-team-cap").collection(
+        "players"
+    ).document("team-cap-p1").set(
         {"id": "team-cap-p1", "name": "Cap Candidate", "age_group": "U10"}
     )
 
@@ -1173,7 +1231,9 @@ def test_manual_pick_rejects_when_team_cap_would_be_exceeded(
     )
     assert r.status_code == 200, r.text
 
-    fake_db.collection("events").document("event-team-cap").collection("players").document("team-cap-p2").set(
+    fake_db.collection("events").document("event-team-cap").collection(
+        "players"
+    ).document("team-cap-p2").set(
         {"id": "team-cap-p2", "name": "Cap Candidate 2", "age_group": "U10"}
     )
     r2 = app_client.post(
@@ -1199,7 +1259,12 @@ def test_manual_pick_rejects_when_composite_balance_rule_would_be_exceeded(
         team_coach_user_id="coach-1",
     )
     fake_db.collection("draft_teams").document(team2).set(
-        {"id": team2, "draft_id": draft_id, "team_name": "Team Two", "coach_user_id": "coach-2"}
+        {
+            "id": team2,
+            "draft_id": draft_id,
+            "team_name": "Team Two",
+            "coach_user_id": "coach-2",
+        }
     )
     fake_db.collection("events").document("event-comp").set(
         {"id": "event-comp", "name": "Event Composite", "league_id": "league-1"}
@@ -1220,20 +1285,36 @@ def test_manual_pick_rejects_when_composite_balance_rule_would_be_exceeded(
         }
     )
 
-    fake_db.collection("events").document("event-comp").collection("players").document("comp-a").set(
-        {"id": "comp-a", "name": "Comp A", "age_group": "U10", "composite_score": 50}
-    )
-    fake_db.collection("events").document("event-comp").collection("players").document("comp-b").set(
-        {"id": "comp-b", "name": "Comp B", "age_group": "U10", "composite_score": 50}
-    )
-    fake_db.collection("events").document("event-comp").collection("players").document("comp-c").set(
+    fake_db.collection("events").document("event-comp").collection("players").document(
+        "comp-a"
+    ).set({"id": "comp-a", "name": "Comp A", "age_group": "U10", "composite_score": 50})
+    fake_db.collection("events").document("event-comp").collection("players").document(
+        "comp-b"
+    ).set({"id": "comp-b", "name": "Comp B", "age_group": "U10", "composite_score": 50})
+    fake_db.collection("events").document("event-comp").collection("players").document(
+        "comp-c"
+    ).set(
         {"id": "comp-c", "name": "Comp C", "age_group": "U10", "composite_score": 100}
     )
     fake_db.collection("draft_picks").document("comp-pick-1").set(
-        {"id": "comp-pick-1", "draft_id": draft_id, "round": 1, "pick_number": 1, "team_id": team1, "player_id": "comp-a"}
+        {
+            "id": "comp-pick-1",
+            "draft_id": draft_id,
+            "round": 1,
+            "pick_number": 1,
+            "team_id": team1,
+            "player_id": "comp-a",
+        }
     )
     fake_db.collection("draft_picks").document("comp-pick-2").set(
-        {"id": "comp-pick-2", "draft_id": draft_id, "round": 1, "pick_number": 2, "team_id": team2, "player_id": "comp-b"}
+        {
+            "id": "comp-pick-2",
+            "draft_id": draft_id,
+            "round": 1,
+            "pick_number": 2,
+            "team_id": team2,
+            "player_id": "comp-b",
+        }
     )
 
     r = app_client.post(
@@ -1259,7 +1340,12 @@ def test_sibling_unit_allows_advisory_composite_balance_violation_when_non_block
         team_coach_user_id="coach-1",
     )
     fake_db.collection("draft_teams").document(team2).set(
-        {"id": team2, "draft_id": draft_id, "team_name": "Team Two", "coach_user_id": "coach-2"}
+        {
+            "id": team2,
+            "draft_id": draft_id,
+            "team_name": "Team Two",
+            "coach_user_id": "coach-2",
+        }
     )
     fake_db.collection("events").document("event-advisory").set(
         {"id": "event-advisory", "name": "Event Advisory", "league_id": "league-1"}
@@ -1279,13 +1365,29 @@ def test_sibling_unit_allows_advisory_composite_balance_violation_when_non_block
             "composite_balance_blocking": False,
         }
     )
-    fake_db.collection("events").document("event-advisory").collection("players").document("adv-low-1").set(
-        {"id": "adv-low-1", "name": "Low One", "age_group": "U10", "composite_score": 50}
+    fake_db.collection("events").document("event-advisory").collection(
+        "players"
+    ).document("adv-low-1").set(
+        {
+            "id": "adv-low-1",
+            "name": "Low One",
+            "age_group": "U10",
+            "composite_score": 50,
+        }
     )
-    fake_db.collection("events").document("event-advisory").collection("players").document("adv-low-2").set(
-        {"id": "adv-low-2", "name": "Low Two", "age_group": "U10", "composite_score": 50}
+    fake_db.collection("events").document("event-advisory").collection(
+        "players"
+    ).document("adv-low-2").set(
+        {
+            "id": "adv-low-2",
+            "name": "Low Two",
+            "age_group": "U10",
+            "composite_score": 50,
+        }
     )
-    fake_db.collection("events").document("event-advisory").collection("players").document("adv-sib-1").set(
+    fake_db.collection("events").document("event-advisory").collection(
+        "players"
+    ).document("adv-sib-1").set(
         {
             "id": "adv-sib-1",
             "name": "High Sib One",
@@ -1295,7 +1397,9 @@ def test_sibling_unit_allows_advisory_composite_balance_violation_when_non_block
             "forceSameTeamWithSibling": True,
         }
     )
-    fake_db.collection("events").document("event-advisory").collection("players").document("adv-sib-2").set(
+    fake_db.collection("events").document("event-advisory").collection(
+        "players"
+    ).document("adv-sib-2").set(
         {
             "id": "adv-sib-2",
             "name": "High Sib Two",
@@ -1306,10 +1410,24 @@ def test_sibling_unit_allows_advisory_composite_balance_violation_when_non_block
         }
     )
     fake_db.collection("draft_picks").document("adv-pick-1").set(
-        {"id": "adv-pick-1", "draft_id": draft_id, "round": 1, "pick_number": 1, "team_id": team1, "player_id": "adv-low-1"}
+        {
+            "id": "adv-pick-1",
+            "draft_id": draft_id,
+            "round": 1,
+            "pick_number": 1,
+            "team_id": team1,
+            "player_id": "adv-low-1",
+        }
     )
     fake_db.collection("draft_picks").document("adv-pick-2").set(
-        {"id": "adv-pick-2", "draft_id": draft_id, "round": 1, "pick_number": 2, "team_id": team2, "player_id": "adv-low-2"}
+        {
+            "id": "adv-pick-2",
+            "draft_id": draft_id,
+            "round": 1,
+            "pick_number": 2,
+            "team_id": team2,
+            "player_id": "adv-low-2",
+        }
     )
 
     r = app_client.post(
@@ -1343,7 +1461,9 @@ def test_admin_can_review_suspicious_sibling_group_actions(
     fake_db.collection("drafts").document(draft_id).update(
         {"event_id": "event-review", "event_ids": ["event-review"]}
     )
-    fake_db.collection("events").document("event-review").collection("players").document("sib-review-1").set(
+    fake_db.collection("events").document("event-review").collection(
+        "players"
+    ).document("sib-review-1").set(
         {
             "id": "sib-review-1",
             "name": "Review One",
@@ -1354,7 +1474,9 @@ def test_admin_can_review_suspicious_sibling_group_actions(
             "siblingInferenceSuspicionReasons": ["large_group"],
         }
     )
-    fake_db.collection("events").document("event-review").collection("players").document("sib-review-2").set(
+    fake_db.collection("events").document("event-review").collection(
+        "players"
+    ).document("sib-review-2").set(
         {
             "id": "sib-review-2",
             "name": "Review Two",
@@ -1535,7 +1657,11 @@ def test_join_invite_denies_coach_without_draft_event_scope(app_client, fake_db)
         {"id": uid, "email": "coach-unassigned-join@example.com", "role": "coach"}
     )
     fake_db.collection("user_memberships").document(uid).set(
-        {"leagues": {"league-1": {"role": "coach", "coach_event_ids": ["event-join-1"]}}}
+        {
+            "leagues": {
+                "league-1": {"role": "coach", "coach_event_ids": ["event-join-1"]}
+            }
+        }
     )
     headers = {
         "Authorization": f"Bearer {make_jwt(uid=uid, email='coach-unassigned-join@example.com', email_verified=True)}"
@@ -1562,7 +1688,11 @@ def test_join_invite_allows_coach_with_draft_event_scope(app_client, fake_db):
         {"id": uid, "email": "coach-assigned-join@example.com", "role": "coach"}
     )
     fake_db.collection("user_memberships").document(uid).set(
-        {"leagues": {"league-1": {"role": "coach", "coach_event_ids": ["event-join-3"]}}}
+        {
+            "leagues": {
+                "league-1": {"role": "coach", "coach_event_ids": ["event-join-3"]}
+            }
+        }
     )
     headers = {
         "Authorization": f"Bearer {make_jwt(uid=uid, email='coach-assigned-join@example.com', email_verified=True)}"

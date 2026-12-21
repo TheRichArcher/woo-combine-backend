@@ -220,7 +220,7 @@ export default function LiveEntry() {
         setSelectedDrill("");
         setDrillConfirmed(false);
       }
-    } catch {}
+    } catch { /* ignore */ }
     try {
       const savedEntries = localStorage.getItem(storageKeys.entries);
       if (savedEntries) {
@@ -235,7 +235,7 @@ export default function LiveEntry() {
       } else {
         setRecentEntries([]);
       }
-    } catch {}
+    } catch { /* ignore */ }
     try {
       const savedFocus = localStorage.getItem(storageKeys.focus);
       if (savedFocus) {
@@ -243,7 +243,7 @@ export default function LiveEntry() {
       } else {
         setInputValue("");
       }
-    } catch {}
+    } catch { /* ignore */ }
     try {
       const savedLocks = localStorage.getItem(storageKeys.locks);
       if (savedLocks) {
@@ -252,7 +252,7 @@ export default function LiveEntry() {
       } else {
         setLockedDrills({});
       }
-    } catch {}
+    } catch { /* ignore */ }
     try {
       const savedReviews = localStorage.getItem(storageKeys.reviews);
       if (savedReviews) {
@@ -261,7 +261,7 @@ export default function LiveEntry() {
       } else {
         setReviewDismissed({});
       }
-    } catch {}
+    } catch { /* ignore */ }
     try {
       const hintFlag = localStorage.getItem(storageKeys.drillHint);
       if (hintFlag !== '1') {
@@ -269,7 +269,7 @@ export default function LiveEntry() {
       } else {
         setShowDrillHint(false);
       }
-    } catch {}
+    } catch { /* ignore */ }
     try {
       const savedAutoReplace = localStorage.getItem(storageKeys.autoReplace);
       if (savedAutoReplace) {
@@ -278,7 +278,7 @@ export default function LiveEntry() {
       } else {
         setAutoReplaceDuplicates({});
       }
-    } catch {}
+    } catch { /* ignore */ }
     try {
       const savedRapidEntry = localStorage.getItem(storageKeys.rapidEntry);
       if (savedRapidEntry === 'true') {
@@ -286,7 +286,7 @@ export default function LiveEntry() {
       } else {
         setRapidEntryMode(false); // Default OFF
       }
-    } catch {}
+    } catch { /* ignore */ }
     try {
       const hintFlag = localStorage.getItem(storageKeys.rapidEntryHint);
       if (hintFlag !== '1') {
@@ -294,7 +294,7 @@ export default function LiveEntry() {
       } else {
         setShowRapidEntryHint(false);
       }
-    } catch {}
+    } catch { /* ignore */ }
   }, [storageKeys]);
 
   // Deep-link handling (?player=123&drill=40m_dash)
@@ -336,7 +336,7 @@ export default function LiveEntry() {
       } else {
         localStorage.removeItem(storageKeys.drill);
       }
-    } catch {}
+    } catch { /* ignore */ }
   }, [storageKeys, selectedDrill]);
 
   // Clear score when drill changes and reset entry counter
@@ -350,7 +350,7 @@ export default function LiveEntry() {
     if (!storageKeys) return;
     try {
       localStorage.setItem(storageKeys.entries, JSON.stringify(recentEntries.slice(0, 10)));
-    } catch {}
+    } catch { /* ignore */ }
   }, [storageKeys, recentEntries]);
 
   // Persist last focused player number
@@ -362,25 +362,25 @@ export default function LiveEntry() {
       } else {
         localStorage.removeItem(storageKeys.focus);
       }
-    } catch {}
+    } catch { /* ignore */ }
   }, [storageKeys, playerNumber]);
 
   // Persist locks and review dismissals
   useEffect(() => {
     if (!storageKeys) return;
-    try { localStorage.setItem(storageKeys.locks, JSON.stringify(lockedDrills)); } catch {}
+    try { localStorage.setItem(storageKeys.locks, JSON.stringify(lockedDrills)); } catch { /* ignore */ }
   }, [storageKeys, lockedDrills]);
   useEffect(() => {
     if (!storageKeys) return;
-    try { localStorage.setItem(storageKeys.reviews, JSON.stringify(reviewDismissed)); } catch {}
+    try { localStorage.setItem(storageKeys.reviews, JSON.stringify(reviewDismissed)); } catch { /* ignore */ }
   }, [storageKeys, reviewDismissed]);
   useEffect(() => {
     if (!storageKeys) return;
-    try { localStorage.setItem(storageKeys.autoReplace, JSON.stringify(autoReplaceDuplicates)); } catch {}
+    try { localStorage.setItem(storageKeys.autoReplace, JSON.stringify(autoReplaceDuplicates)); } catch { /* ignore */ }
   }, [storageKeys, autoReplaceDuplicates]);
   useEffect(() => {
     if (!storageKeys) return;
-    try { localStorage.setItem(storageKeys.rapidEntry, rapidEntryMode ? 'true' : 'false'); } catch {}
+    try { localStorage.setItem(storageKeys.rapidEntry, rapidEntryMode ? 'true' : 'false'); } catch { /* ignore */ }
   }, [storageKeys, rapidEntryMode]);
 
   // Load players on mount
@@ -1330,7 +1330,7 @@ export default function LiveEntry() {
                 <span>Tip: Use the drill buttons above or ←/→ keys to switch drills.</span>
                 <button
                   className="text-brand-primary hover:text-brand-secondary underline ml-2"
-                  onClick={() => { setShowDrillHint(false); try { if (storageKeys) localStorage.setItem(storageKeys.drillHint, '1'); } catch {} }}
+                  onClick={() => { setShowDrillHint(false); try { if (storageKeys) localStorage.setItem(storageKeys.drillHint, '1'); } catch { /* ignore */ } }}
                 >
                   Got it
                 </button>
@@ -1457,7 +1457,7 @@ export default function LiveEntry() {
                     onClick={() => {
                       setRapidEntryMode(false);
                       if (showRapidEntryHint && storageKeys) {
-                        try { localStorage.setItem(storageKeys.rapidEntryHint, '1'); } catch {}
+                        try { localStorage.setItem(storageKeys.rapidEntryHint, '1'); } catch { /* ignore */ }
                         setShowRapidEntryHint(false);
                       }
                     }}
@@ -1475,7 +1475,7 @@ export default function LiveEntry() {
                     onClick={() => {
                       setRapidEntryMode(true);
                       if (showRapidEntryHint && storageKeys) {
-                        try { localStorage.setItem(storageKeys.rapidEntryHint, '1'); } catch {}
+                        try { localStorage.setItem(storageKeys.rapidEntryHint, '1'); } catch { /* ignore */ }
                         setShowRapidEntryHint(false);
                       }
                     }}
@@ -1504,7 +1504,7 @@ export default function LiveEntry() {
                       onClick={() => {
                         setShowRapidEntryHint(false);
                         if (storageKeys) {
-                          try { localStorage.setItem(storageKeys.rapidEntryHint, '1'); } catch {}
+                          try { localStorage.setItem(storageKeys.rapidEntryHint, '1'); } catch { /* ignore */ }
                         }
                       }}
                       className="text-blue-700 hover:text-blue-900 font-medium"
