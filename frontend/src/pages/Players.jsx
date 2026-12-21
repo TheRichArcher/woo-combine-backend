@@ -18,7 +18,6 @@ import { X, TrendingUp, Users, BarChart3, Download, Filter, ChevronDown, Chevron
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { parseISO, isValid, format } from 'date-fns';
 import { calculateOptimizedRankingsAcrossAll } from '../utils/optimizedScoring';
-import OpenWooDraftButton from '../draft_v2/components/OpenWooDraftButton';
 import SendToWooDraftButton from '../draft_v2/components/SendToWooDraftButton';
 
 import { useOptimizedWeights } from '../hooks/useOptimizedWeights';
@@ -804,7 +803,6 @@ export default function Players() {
             WooCombine: Players & Rankings
           </h1>
           <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-            <OpenWooDraftButton />
             <SendToWooDraftButton
               eventId={selectedEvent?.id}
               leagueId={selectedLeagueId}

@@ -39,6 +39,16 @@ function isSafeInternalPath(path) {
   return !/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(path);
 }
 
+function isStandaloneDraftPath(path) {
+  const value = String(path || '');
+  return (
+    value === '/woo-draft' ||
+    value.startsWith('/woo-draft/') ||
+    value === '/draft-v2' ||
+    value.startsWith('/draft-v2/')
+  );
+}
+
 const isQrDebugEnabled = () => {
   try {
     return localStorage.getItem('debug_qr_flow') === '1';
@@ -623,6 +633,7 @@ function parseJwtPayload(token) {
       const verificationBridgeRoutes = ['/email-action', '/__/auth/action', '/__auth/action'];
       const isFirebaseVerifyTab = initialPath === '/verify-email' && initialSearch.includes('fromFirebase=1');
       const isVerificationBridgeRoute = isFirebaseVerifyTab || verificationBridgeRoutes.some(route => initialPath.startsWith(route));
+      const skipStandaloneDraftRedirect = isStandaloneDraftPath(initialPath);
       
       if (!firebaseUser) {
         // User logged out
@@ -687,7 +698,7 @@ function parseJwtPayload(token) {
         
         transitionTo(STATUS.READY, 'Waiting for email verification');
         
-        if (!isVerificationBridgeRoute && initialPath !== '/verify-email') {
+        if (!isVerificationBridgeRoute && !skipStandaloneDraftRedirect && initialPath !== '/verify-email') {
           navigate('/verify-email');
         }
         return;
@@ -731,7 +742,7 @@ function parseJwtPayload(token) {
         const enrolled = (firebaseUser?.multiFactor?.enrolledFactors || []).length > 0;
         const REQUIRE_ADMIN_MFA = import.meta.env.VITE_REQUIRE_ADMIN_MFA === 'true';
         if (REQUIRE_ADMIN_MFA && isAdmin && !enrolled) {
-          if (!isVerificationBridgeRoute) {
+          if (!isVerificationBridgeRoute && !skipStandaloneDraftRedirect) {
             navigate('/mfa-enroll');
           }
           setInitializing(false);
@@ -803,7 +814,7 @@ function parseJwtPayload(token) {
             if (String(detail).includes('Email verification required')) {
               authLogger.warn('Email verification required during role check');
               setInitializing(false);
-              if (!isVerificationBridgeRoute) {
+              if (!isVerificationBridgeRoute && !skipStandaloneDraftRedirect) {
                 navigate('/verify-email');
               }
               return;
@@ -880,7 +891,7 @@ function parseJwtPayload(token) {
           
           console.log('[AuthContext] NAV_FROM: AuthContext → /select-role (no role)');
           authLogger.debug('Navigating to /select-role');
-          if (!isVerificationBridgeRoute) {
+          if (!isVerificationBridgeRoute && !skipStandaloneDraftRedirect) {
             logSelectRoleRedirect({
               source: 'AuthContext',
               reason: 'no role and no pending invite',
@@ -984,7 +995,7 @@ function parseJwtPayload(token) {
             const joinPath = currentPath.replace('/join-event/', '');
             localStorage.setItem('pendingEventJoin', joinPath);
           }
-          if (!isVerificationBridgeRoute) {
+          if (!isVerificationBridgeRoute && !skipStandaloneDraftRedirect) {
             logSelectRoleRedirect({
               source: 'AuthContext',
               reason: 'role check timeout',

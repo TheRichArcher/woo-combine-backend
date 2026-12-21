@@ -196,6 +196,9 @@ const redirectToSessionExpiredLogin = () => {
   if (typeof window === 'undefined') return;
   try {
     const currentPath = window.location?.pathname || '/';
+    if (currentPath.startsWith('/woo-draft') || currentPath.startsWith('/draft-v2')) {
+      return;
+    }
     const currentSearch = window.location?.search || '';
     const onboarding = ['/login', '/signup', '/verify-email', '/welcome', '/'];
     const target = onboarding.includes(currentPath) ? '/dashboard' : `${currentPath}${currentSearch}`;
