@@ -3,6 +3,8 @@ import { Lock, Unlock, AlertTriangle, CheckCircle, Loader2, Shield } from 'lucid
 import api from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { useEvent } from '../context/EventContext';
+import OpenWooDraftButton from '../draft_v2/components/OpenWooDraftButton';
+import SendToWooDraftButton from '../draft_v2/components/SendToWooDraftButton';
 
 export default function CombineLockControl({ leagueId, event }) {
   const [isLocking, setIsLocking] = useState(false);
@@ -239,6 +241,15 @@ export default function CombineLockControl({ leagueId, event }) {
               Locked on {new Date(event.lock_updated_at).toLocaleString()}
             </p>
           )}
+
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+            <OpenWooDraftButton />
+            <SendToWooDraftButton
+              eventId={eventId}
+              leagueId={leagueId}
+              eventName={event?.name}
+            />
+          </div>
         </div>
       </div>
     </div>
