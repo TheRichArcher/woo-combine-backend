@@ -17,7 +17,15 @@ export async function getDraftStatus() {
 }
 
 export async function createDraftRoom(payload) {
-  const response = await api.post('/draft-v2/rooms', payload);
+  const source = payload?.source;
+  const body = {
+    ...payload,
+    mode:
+      payload?.mode ||
+      (source === 'combine' || source === 'combine_linked' ? 'combine_linked' : 'standalone_csv'),
+    order_type: payload?.order_type || payload?.draft_type || 'snake',
+  };
+  const response = await api.post('/draft-v2/rooms', body);
   return response.data;
 }
 
@@ -37,21 +45,36 @@ export async function updateDraftRoom(roomId, payload, token) {
 }
 
 export async function importDraftCsv(roomId, payload, token) {
-  const response = await api.post(`/draft-v2/rooms/${roomId}/import-csv`, payload, {
+  const body = {
+    ...payload,
+    csv: payload?.csv || payload?.csv_text || payload?.text,
+    csv_text: payload?.csv_text || payload?.csv || payload?.text,
+  };
+  const response = await api.post(`/draft-v2/rooms/${roomId}/import-csv`, body, {
     headers: token ? { 'X-Draft-Token': token } : undefined,
   });
   return response.data;
 }
 
 export async function importDraftCombine(roomId, payload, token) {
-  const response = await api.post(`/draft-v2/rooms/${roomId}/import-combine`, payload, {
+  const body = {
+    ...payload,
+    locked: payload?.locked !== false,
+    athletes: payload?.athletes || payload?.players || [],
+    players: payload?.players || payload?.athletes || [],
+  };
+  const response = await api.post(`/draft-v2/rooms/${roomId}/import-combine`, body, {
     headers: token ? { 'X-Draft-Token': token } : undefined,
   });
   return response.data;
 }
 
 export async function joinDraftRoom(payload) {
-  const response = await api.post('/draft-v2/join', payload);
+  const response = await api.post('/draft-v2/join', {
+    ...payload,
+    code: payload?.code || payload?.join_code || payload?.token,
+    join_code: payload?.join_code || payload?.code,
+  });
   return response.data;
 }
 
@@ -63,9 +86,14 @@ export async function startDraftRoom(roomId, token) {
 }
 
 export async function pickDraftPlayer(roomId, payload, token) {
-  const response = await api.post(`/draft-v2/rooms/${roomId}/picks`, payload, {
-    headers: token ? { 'X-Draft-Token': token } : undefined,
-  });
+  const athleteId = payload?.athlete_id || payload?.player_id;
+  const response = await api.post(
+    `/draft-v2/rooms/${roomId}/picks`,
+    { ...payload, athlete_id: athleteId, player_id: athleteId },
+    {
+      headers: token ? { 'X-Draft-Token': token } : undefined,
+    },
+  );
   return response.data;
 }
 
@@ -91,9 +119,14 @@ export async function undoDraftPick(roomId, token) {
 }
 
 export async function overrideDraftPick(roomId, payload, token) {
-  const response = await api.post(`/draft-v2/rooms/${roomId}/override`, payload, {
-    headers: token ? { 'X-Draft-Token': token } : undefined,
-  });
+  const athleteId = payload?.athlete_id || payload?.player_id;
+  const response = await api.post(
+    `/draft-v2/rooms/${roomId}/override`,
+    { ...payload, athlete_id: athleteId, player_id: athleteId },
+    {
+      headers: token ? { 'X-Draft-Token': token } : undefined,
+    },
+  );
   return response.data;
 }
 
@@ -105,7 +138,26 @@ export async function completeDraftRoom(roomId, token) {
 }
 
 export async function saveDraftQueue(roomId, payload, token) {
-  const response = await api.put(`/draft-v2/rooms/${roomId}/queue`, payload, {
+  const athleteIds = payload?.athlete_ids || payload?.player_ids || [];
+  const response = await api.put(
+    `/draft-v2/rooms/${roomId}/queue`,
+    { ...payload, athlete_ids: athleteIds, player_ids: athleteIds },
+    {
+      headers: token ? { 'X-Draft-Token': token } : undefined,
+    },
+  );
+  return response.data;
+}
+
+export async function setDraftSafePicks(roomId, payload, token) {
+  const response = await api.post(`/draft-v2/rooms/${roomId}/safe-picks`, payload, {
+    headers: token ? { 'X-Draft-Token': token } : undefined,
+  });
+  return response.data;
+}
+
+export async function reviewDraftSiblings(roomId, payload, token) {
+  const response = await api.post(`/draft-v2/rooms/${roomId}/siblings/review`, payload, {
     headers: token ? { 'X-Draft-Token': token } : undefined,
   });
   return response.data;

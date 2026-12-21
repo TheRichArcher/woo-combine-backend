@@ -139,6 +139,7 @@ export default function NewDraftPage() {
                 type="file"
                 accept=".csv,text/csv"
                 onChange={handleFile}
+                data-testid="roster-csv-input"
                 className="mt-1 block w-full text-sm"
               />
             </label>
@@ -290,7 +291,7 @@ export default function NewDraftPage() {
               Continue
             </DraftButton>
           ) : (
-            <DraftButton onClick={createRoom} disabled={busy}>
+            <DraftButton onClick={createRoom} disabled={busy} data-testid="create-draft-room">
               {busy ? 'Creating room' : 'Create draft room'}
             </DraftButton>
           )}

@@ -12,7 +12,9 @@ import {
   pauseDraftRoom,
   pickDraftPlayer,
   resumeDraftRoom,
+  reviewDraftSiblings,
   saveDraftQueue,
+  setDraftSafePicks,
   startDraftRoom,
   undoDraftPick,
 } from '../api';
@@ -48,6 +50,8 @@ export default function DraftRoomPage() {
   const [confirmUndo, setConfirmUndo] = useState(false);
   const [confirmComplete, setConfirmComplete] = useState(false);
   const [overridePlayerId, setOverridePlayerId] = useState('');
+  const [safePickTeamId, setSafePickTeamId] = useState('');
+  const [safePickIds, setSafePickIds] = useState([]);
   const [clock, setClock] = useState(null);
 
   useEffect(() => {
@@ -204,10 +208,95 @@ export default function DraftRoomPage() {
       </div>
 
       {room.status === 'SETUP' && commissioner ? (
-        <div className="mb-4">
-          <DraftButton onClick={() => runAction(() => startDraftRoom(roomId, token))} disabled={busy}>
+        <div className="mb-4 space-y-4">
+          <DraftButton
+            onClick={() => runAction(() => startDraftRoom(roomId, token))}
+            disabled={busy}
+            data-testid="start-draft"
+          >
             Start draft
           </DraftButton>
+          <section className="rounded-xl border border-slate-200 bg-white p-4">
+            <h2 className="text-lg font-bold text-slate-900">Safe Pick locks</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Assign up to 3 Safe Picks per team. Coach kids already count toward that limit.
+            </p>
+            <label className="mt-3 block text-sm font-semibold text-slate-800">
+              Team
+              <select
+                value={safePickTeamId}
+                onChange={(event) => setSafePickTeamId(event.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              >
+                <option value="">Select a team</option>
+                {room.teams.map((team) => (
+                  <option key={team.id} value={team.id}>
+                    {team.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {room.players.map((player) => (
+                <label key={player.id} className="flex items-center gap-2 text-sm text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={safePickIds.includes(player.id)}
+                    onChange={(event) => {
+                      setSafePickIds((current) =>
+                        event.target.checked
+                          ? [...current, player.id]
+                          : current.filter((id) => id !== player.id),
+                      );
+                    }}
+                  />
+                  {player.name}
+                </label>
+              ))}
+            </div>
+            <DraftButton
+              className="mt-3"
+              variant="neutral"
+              disabled={busy || !safePickTeamId}
+              onClick={() =>
+                runAction(() =>
+                  setDraftSafePicks(
+                    roomId,
+                    { team_id: safePickTeamId, athlete_ids: safePickIds },
+                    token,
+                  ),
+                )
+              }
+            >
+              Save Safe Picks
+            </DraftButton>
+          </section>
+          <section className="rounded-xl border border-slate-200 bg-white p-4">
+            <h2 className="text-lg font-bold text-slate-900">Sibling locks</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Linked siblings stay on the same team unless a commissioner separates the group.
+            </p>
+            <ul className="mt-3 space-y-2">
+              {Array.from(
+                new Set(room.players.map((player) => player.sibling_group).filter(Boolean)),
+              ).map((group) => (
+                <li key={group} className="flex flex-col gap-2 rounded-lg bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <span className="text-sm font-semibold text-slate-900">{group}</span>
+                  <DraftButton
+                    variant="neutral"
+                    disabled={busy}
+                    onClick={() =>
+                      runAction(() =>
+                        reviewDraftSiblings(roomId, { sibling_group: group, separated: true }, token),
+                      )
+                    }
+                  >
+                    Separate siblings
+                  </DraftButton>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       ) : null}
 
@@ -222,7 +311,7 @@ export default function DraftRoomPage() {
           <DraftButton variant="danger" onClick={() => setConfirmUndo(true)} disabled={busy}>
             Undo
           </DraftButton>
-          <DraftButton variant="success" onClick={() => setConfirmComplete(true)} disabled={busy}>
+          <DraftButton variant="success" onClick={() => setConfirmComplete(true)} disabled={busy} data-testid="complete-draft">
             Complete Draft
           </DraftButton>
         </div>
@@ -335,7 +424,7 @@ export default function DraftRoomPage() {
                     </p>
                   </div>
                   {myTurn ? (
-                    <DraftButton onClick={() => handlePick(player.id)} disabled={busy}>
+                    <DraftButton onClick={() => handlePick(player.id)} disabled={busy} data-testid={`pick-${player.id}`}>
                       Pick
                     </DraftButton>
                   ) : null}

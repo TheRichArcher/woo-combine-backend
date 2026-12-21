@@ -50,8 +50,14 @@ class DraftEngine:
         name = (payload.get("name") or "").strip()
         if not name:
             raise DraftError(400, "Room name is required")
-        mode = payload.get("mode") or "standalone_csv"
-        order_type = payload.get("order_type") or "snake"
+        mode = payload.get("mode")
+        if not mode:
+            source = str(payload.get("source") or "").strip().lower()
+            if source in {"combine", "combine_linked", "combined"}:
+                mode = "combine_linked"
+            else:
+                mode = "standalone_csv"
+        order_type = payload.get("order_type") or payload.get("draft_type") or "snake"
         if mode not in {"standalone_csv", "combine_linked"}:
             raise DraftError(400, "mode must be standalone_csv or combine_linked")
         if order_type not in {"snake", "linear"}:
@@ -59,7 +65,13 @@ class DraftEngine:
         buddy_mode = payload.get("buddy_mode") or "preference"
         if buddy_mode not in {"preference", "hard"}:
             raise DraftError(400, "buddy_mode must be preference or hard")
-        timer = int(payload.get("pick_timer_seconds") or 60)
+        if (
+            "pick_timer_seconds" in payload
+            and payload.get("pick_timer_seconds") is not None
+        ):
+            timer = int(payload.get("pick_timer_seconds"))
+        else:
+            timer = 60
         if timer < 0:
             raise DraftError(400, "pick_timer_seconds must be >= 0")
 
@@ -87,8 +99,32 @@ class DraftEngine:
                     buddy_mode,
                 ),
             )
+        created_teams = []
+        for index, team_entry in enumerate(payload.get("teams") or []):
+            if isinstance(team_entry, dict):
+                team_name = (team_entry.get("name") or "").strip()
+                coach_name = team_entry.get("coach_name")
+            else:
+                team_name = str(team_entry or "").strip()
+                coach_name = None
+            if not team_name:
+                raise DraftError(400, f"Team {index + 1} is missing a name")
+            created_teams.append(
+                self.add_team(
+                    conn,
+                    room_id,
+                    {
+                        "name": team_name,
+                        "coach_name": coach_name,
+                        "draft_slot": index + 1,
+                    },
+                )
+            )
         room = self.get_room(conn, room_id)
         room["commissioner_token"] = commissioner_token
+        room["room_id"] = room_id
+        if created_teams:
+            room["teams"] = created_teams
         return room
 
     def add_team(self, conn, room_id: str, payload: dict) -> dict:
@@ -271,7 +307,7 @@ class DraftEngine:
         room = self._lock_room(conn, room_id)
         self._require_setup(room)
         team_id = payload.get("team_id")
-        athlete_ids = payload.get("athlete_ids") or []
+        athlete_ids = payload.get("athlete_ids") or payload.get("player_ids") or []
         team = self._team(conn, team_id)
         if not team or team["room_id"] != room_id:
             raise DraftError(404, "Team not found")
@@ -624,8 +660,17 @@ class DraftEngine:
         )
 
     def join(self, conn, payload: dict) -> dict:
-        code = (payload.get("code") or payload.get("token") or "").strip()
+        code = (
+            payload.get("code")
+            or payload.get("token")
+            or payload.get("join_code")
+            or ""
+        ).strip()
         room_id = (payload.get("room_id") or "").strip() or None
+        requested_team_id = (payload.get("team_id") or "").strip() or None
+        display_name = (
+            payload.get("display_name") or payload.get("coach_name") or ""
+        ).strip() or None
         if not code:
             raise DraftError(400, "Join code or token is required")
         with conn.cursor() as cur:
@@ -653,19 +698,17 @@ class DraftEngine:
             if not room:
                 raise DraftError(403, "Unknown room code or token")
 
-            if code in {room["commissioner_token"], room["join_code"]} and (
-                payload.get("as_commissioner") or code == room["commissioner_token"]
+            if code == room["commissioner_token"] or (
+                payload.get("as_commissioner") and code == room["join_code"]
             ):
-                if code == room["join_code"] and not payload.get("as_commissioner"):
-                    # Room join code alone is not commissioner access.
-                    pass
-                elif code == room["commissioner_token"]:
-                    return {
-                        "role": "commissioner",
-                        "room_id": room["id"],
-                        "token": room["commissioner_token"],
-                        "team_id": None,
-                    }
+                return {
+                    "role": "commissioner",
+                    "room_id": room["id"],
+                    "id": room["id"],
+                    "token": room["commissioner_token"],
+                    "team_id": None,
+                    "join_code": room["join_code"],
+                }
 
             cur.execute(
                 """
@@ -676,19 +719,53 @@ class DraftEngine:
             )
             team = cur.fetchone()
             if team:
+                if display_name:
+                    cur.execute(
+                        "UPDATE draft_team SET coach_name = %s WHERE id = %s",
+                        (display_name, team["id"]),
+                    )
                 return {
                     "role": "coach",
                     "room_id": room["id"],
+                    "id": room["id"],
                     "token": team["join_token"],
+                    "coach_token": team["join_token"],
                     "team_id": team["id"],
                     "team_name": team["name"],
+                    "join_code": room["join_code"],
                 }
-            if code == room["commissioner_token"]:
+
+            if code == room["join_code"]:
+                teams = self._teams(conn, room["id"])
+                if not requested_team_id:
+                    return {
+                        "needs_team": True,
+                        "room_id": room["id"],
+                        "id": room["id"],
+                        "join_code": room["join_code"],
+                        "teams": [
+                            {"id": item["id"], "name": item["name"]} for item in teams
+                        ],
+                    }
+                selected = next(
+                    (item for item in teams if item["id"] == requested_team_id), None
+                )
+                if not selected:
+                    raise DraftError(404, "Team not found")
+                if display_name:
+                    cur.execute(
+                        "UPDATE draft_team SET coach_name = %s WHERE id = %s",
+                        (display_name, selected["id"]),
+                    )
                 return {
-                    "role": "commissioner",
+                    "role": "coach",
                     "room_id": room["id"],
-                    "token": room["commissioner_token"],
-                    "team_id": None,
+                    "id": room["id"],
+                    "token": selected["join_token"],
+                    "coach_token": selected["join_token"],
+                    "team_id": selected["id"],
+                    "team_name": selected["name"],
+                    "join_code": room["join_code"],
                 }
         raise DraftError(403, "Join code does not grant a draft role")
 
