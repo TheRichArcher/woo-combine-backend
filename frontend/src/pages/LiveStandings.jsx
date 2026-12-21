@@ -15,6 +15,8 @@ import { calculateOptimizedRankings, calculateOptimizedRankingsAcrossAll } from 
 import { getDrillsFromTemplate, getPresetsFromTemplate } from '../constants/drillTemplates';
 import { readViewerInviteEventContext, VIEWER_INVITE_EVENT_CONTEXT_KEY } from '../lib/viewerInviteContext';
 import { formatViewerPlayerName } from '../utils/playerDisplayName';
+import OpenWooDraftButton from '../draft_v2/components/OpenWooDraftButton';
+import SendToWooDraftButton from '../draft_v2/components/SendToWooDraftButton';
 
 const isQrDebugEnabled = () => {
   try {
@@ -465,6 +467,17 @@ export default function LiveStandings() {
             Live Standings
           </h1>
           <p className="text-gray-600 mb-4">{selectedEvent.name}</p>
+          {canUseStaffTools ? (
+            <div className="mb-4 flex flex-col gap-2 sm:flex-row">
+              <OpenWooDraftButton />
+              <SendToWooDraftButton
+                eventId={selectedEvent?.id}
+                leagueId={selectedLeagueId}
+                eventName={selectedEvent?.name}
+                players={liveRankings}
+              />
+            </div>
+          ) : null}
           
           {/* Age Group Pills */}
           {ageGroups.length > 1 && (

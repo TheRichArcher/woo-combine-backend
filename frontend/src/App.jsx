@@ -49,6 +49,7 @@ import ResultsLookup from "./pages/ResultsLookup";
 
 // Draft Feature Pages
 import { CreateDraft, DraftSetup, DraftRoom, DraftBoard, CoachRankings, DraftPayment, JoinDraft, MyDrafts } from "./pages/Draft";
+import { NewDraftPage, JoinDraftPage, DraftRoomPage } from "./draft_v2";
 import SessionExpiredGate from "./components/SessionExpiredGate";
 import BootGate from "./components/BootGate";
 import { NavigationLogger } from "./hooks/useTrackedNavigate";
@@ -264,6 +265,17 @@ function App() {
                     </RequireAuth>
                   }
                 />
+                <Route
+                  path="/draft-v2/new"
+                  element={
+                    <RequireAuth allowedRoles={["organizer", "coach"]}>
+                      <NewDraftPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route path="/draft-v2/join" element={<JoinDraftPage />} />
+                <Route path="/draft-v2/join/:code" element={<JoinDraftPage />} />
+                <Route path="/draft-v2/rooms/:roomId" element={<DraftRoomPage />} />
                 <Route 
                   path="/sport-templates" 
                   element={

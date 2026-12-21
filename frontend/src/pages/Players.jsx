@@ -18,6 +18,8 @@ import { X, TrendingUp, Users, BarChart3, Download, Filter, ChevronDown, Chevron
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { parseISO, isValid, format } from 'date-fns';
 import { calculateOptimizedRankingsAcrossAll } from '../utils/optimizedScoring';
+import OpenWooDraftButton from '../draft_v2/components/OpenWooDraftButton';
+import SendToWooDraftButton from '../draft_v2/components/SendToWooDraftButton';
 
 import { useOptimizedWeights } from '../hooks/useOptimizedWeights';
 import { useDrills } from '../hooks/useDrills';
@@ -801,6 +803,15 @@ export default function Players() {
           <h1 className="text-2xl font-bold text-cmf-secondary mb-4">
             WooCombine: Players & Rankings
           </h1>
+          <div className="mb-4 flex flex-col gap-2 sm:flex-row">
+            <OpenWooDraftButton />
+            <SendToWooDraftButton
+              eventId={selectedEvent?.id}
+              leagueId={selectedLeagueId}
+              eventName={selectedEvent?.name}
+              players={backendRankings.length > 0 ? backendRankings : liveRankings}
+            />
+          </div>
           
           <div className="space-y-4">
             {/* State-Aware Primary CTA */}
