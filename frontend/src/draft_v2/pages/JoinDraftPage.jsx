@@ -68,6 +68,7 @@ export default function JoinDraftPage() {
             onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase"
             autoCapitalize="characters"
+            data-testid="join-code-input"
           />
         </label>
         <label className="mt-4 block text-sm font-semibold text-slate-800">

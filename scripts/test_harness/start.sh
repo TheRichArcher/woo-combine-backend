@@ -3,6 +3,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+export PATH="$HOME/.local/bin:$PATH"
 # shellcheck source=scripts/test_harness/env.sh
 source "$ROOT/scripts/test_harness/env.sh"
 

@@ -25,6 +25,11 @@ from .db import check_draft_database, transaction
 from .engine import engine
 from .errors import DraftDbUnavailable, DraftError
 from .hub import hub
+from backend.firestore_reads import (
+    firestore_read_count,
+    proof_metrics_enabled,
+    reset_firestore_reads,
+)
 
 router = APIRouter(prefix="/draft-v2", tags=["Draft v2"])
 
@@ -107,6 +112,22 @@ def draft_v2_health():
         "module": "draft_v2",
         "database": db_status,
     }
+
+
+@router.get("/proof/metrics")
+def draft_v2_proof_metrics():
+    """Local proof metrics. Disabled unless DRAFT_PROOF_METRICS is true."""
+    if not proof_metrics_enabled():
+        raise HTTPException(status_code=404, detail="Proof metrics are disabled")
+    return {"firestore_reads": firestore_read_count()}
+
+
+@router.post("/proof/metrics/reset")
+def draft_v2_proof_metrics_reset():
+    if not proof_metrics_enabled():
+        raise HTTPException(status_code=404, detail="Proof metrics are disabled")
+    reset_firestore_reads()
+    return {"firestore_reads": 0}
 
 
 @router.get("/status")
@@ -201,12 +222,16 @@ async def import_csv(
     _ensure_enabled()
     _ensure_db()
     raw = b""
+    single_division = None
     content_type = (request.headers.get("content-type") or "").lower()
     if file is not None:
         raw = await file.read()
     elif "application/json" in content_type:
         payload = await request.json()
-        raw = (payload.get("csv") or payload.get("text") or "").encode("utf-8")
+        raw = (
+            payload.get("csv") or payload.get("csv_text") or payload.get("text") or ""
+        ).encode("utf-8")
+        single_division = payload.get("single_division")
     else:
         raw = await request.body()
     try:
@@ -217,7 +242,9 @@ async def import_csv(
             if actor["role"] != "commissioner":
                 raise DraftError(403, "Commissioner token required")
             room = engine.get_room(conn, room_id)
-            athletes = parse_athlete_csv(raw, default_division=room.get("division"))
+            athletes = parse_athlete_csv(
+                raw, default_division=single_division or room.get("division")
+            )
             result = engine.import_athletes(conn, room_id, athletes, "csv")
         await _broadcast_state(room_id, "import", result["state"])
         return result
@@ -299,7 +326,7 @@ def setup_flags(
     return _run(work)
 
 
-@router.post("/rooms/{room_id}/queue")
+@router.api_route("/rooms/{room_id}/queue", methods=["POST", "PUT"])
 def set_queue(
     room_id: str,
     payload: dict,
@@ -312,7 +339,8 @@ def set_queue(
         )
         if payload.get("team_id") and actor["role"] == "commissioner":
             actor = {**actor, "team_id": payload["team_id"], "role": "coach"}
-        return engine.set_queue(conn, room_id, actor, payload.get("athlete_ids") or [])
+        athlete_ids = payload.get("athlete_ids") or payload.get("player_ids") or []
+        return engine.set_queue(conn, room_id, actor, athlete_ids)
 
     return _run(work)
 
@@ -349,7 +377,7 @@ async def make_pick(
         actor = resolve_actor(
             conn, room_id, _token_from_request(authorization, x_draft_token)
         )
-        athlete_id = payload.get("athlete_id")
+        athlete_id = payload.get("athlete_id") or payload.get("player_id")
         if not athlete_id:
             raise DraftError(400, "athlete_id is required")
         return engine.pick(
@@ -419,10 +447,16 @@ async def override_pick(
         actor = resolve_actor(
             conn, room_id, _token_from_request(authorization, x_draft_token)
         )
+        athlete_id = payload.get("athlete_id") or payload.get("player_id")
         overall_pick = payload.get("overall_pick")
-        athlete_id = payload.get("athlete_id")
-        if not overall_pick or not athlete_id:
-            raise DraftError(400, "overall_pick and athlete_id are required")
+        if not athlete_id:
+            raise DraftError(400, "athlete_id is required")
+        if not overall_pick:
+            room = engine.get_room(conn, room_id)
+            state = engine.canonical_state(conn, room_id)
+            overall_pick = int(state["room"]["current_pick_index"]) + 1
+            if room["status"] not in {"LIVE", "PAUSED"}:
+                raise DraftError(409, "Draft is not LIVE")
         return engine.override(conn, room_id, actor, int(overall_pick), athlete_id)
 
     return await _mutate_and_broadcast(room_id, "override", work)
@@ -539,6 +573,17 @@ async def draft_ws(websocket: WebSocket, room_id: str, token: Optional[str] = No
                 continue
             if isinstance(message, dict) and message.get("type") == "ping":
                 await websocket.send_json({"type": "pong"})
+            elif isinstance(message, dict) and message.get("type") in {
+                "resync",
+                "state",
+            }:
+                with transaction() as conn:
+                    engine._lock_room(conn, room_id)
+                    engine.maybe_auto_pick(conn, room_id)
+                    current = engine.canonical_state(conn, room_id)
+                await websocket.send_json(
+                    {"type": "state", "room_id": room_id, "state": current}
+                )
     except WebSocketDisconnect:
         pass
     finally:

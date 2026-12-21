@@ -126,6 +126,7 @@ app.add_middleware(
         "X-Abuse-Answer",
         "X-Delete-Target-Event-Id",  # Required for event deletion validation
         "X-Delete-Intent-Token",  # Optional token for one-time-use validation
+        "X-Draft-Token",
     ],
 )
 

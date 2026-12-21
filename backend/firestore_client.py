@@ -32,6 +32,9 @@ def get_firestore_client():
             logging.info(
                 f"[FIRESTORE] Initialized against emulator for project {project_id} in {init_time:.2f}s"
             )
+            from .firestore_reads import wrap_firestore_client
+
+            _firestore_client = wrap_firestore_client(_firestore_client)
             return _firestore_client
 
         # Use the same credential handling logic as auth.py
@@ -106,6 +109,9 @@ def get_firestore_client():
                 )
                 raise RuntimeError(f"Unable to initialize Firestore client: {e}")
 
+    from .firestore_reads import wrap_firestore_client
+
+    _firestore_client = wrap_firestore_client(_firestore_client)
     return _firestore_client
 
 

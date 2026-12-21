@@ -367,7 +367,9 @@ export default function Navigation() {
             <img
               src="/favicon/woocombine-logo.png"
               alt="WooCombine Logo"
-              className="w-7 h-7 md:w-8 md:h-8"
+              className="h-7 w-7 md:h-8 md:w-8"
+              width="32"
+              height="32"
             />
           </Link>
 
@@ -764,7 +766,6 @@ export default function Navigation() {
             }
             aria-label="Events"
           >
-            <div className="text-lg">🏠</div>
             Events
           </Link>
           <Link
@@ -775,7 +776,6 @@ export default function Navigation() {
             }
             aria-label="Rankings"
           >
-            <div className="text-lg">🏆</div>
             Rankings
           </Link>
           <Link
@@ -786,7 +786,6 @@ export default function Navigation() {
             }
             aria-label="More"
           >
-            <div className="text-lg">⚙️</div>
             More
           </Link>
         </div>

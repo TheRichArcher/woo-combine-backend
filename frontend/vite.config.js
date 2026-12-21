@@ -58,10 +58,24 @@ export default defineConfig({
     // Enable hot reload for all file types
     watch: {
       usePolling: true
+    },
+    proxy: {
+      '/api': {
+        target: process.env.VITE_PROXY_API || 'http://127.0.0.1:8000',
+        changeOrigin: true,
+        ws: true
+      }
     }
   },
   preview: {
     port: 4173,
-    host: true
+    host: true,
+    proxy: {
+      '/api': {
+        target: process.env.VITE_PROXY_API || 'http://127.0.0.1:8000',
+        changeOrigin: true,
+        ws: true
+      }
+    }
   }
 })

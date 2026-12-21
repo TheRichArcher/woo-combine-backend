@@ -1342,7 +1342,7 @@ export default function LiveEntry() {
                 }}
                 className="p-2 border rounded-lg text-sm bg-white max-w-[220px]"
               >
-                <option value="">Select drill…</option>
+                <option value="">Select a drill</option>
                 {drills.map((d) => (
                   <option key={d.key} value={d.key}>{d.label}</option>
                 ))}
@@ -1368,7 +1368,7 @@ export default function LiveEntry() {
           onClick={() => setShowHelp(!showHelp)}
           className="flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-brand-primary transition-colors"
         >
-          <span className="text-brand-primary">📘</span> How Live Entry Works
+          How Live Entry Works
           {showHelp ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
         </button>
         
@@ -1396,7 +1396,7 @@ export default function LiveEntry() {
 
         {pendingScoreCount > 0 && (
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 flex items-center justify-between gap-3">
-            <p className="text-sm text-amber-900">
+            <p className="text-sm text-amber-900" data-testid="pending-score-count">
               {pendingScoreCount} {pendingScoreCount === 1 ? "score" : "scores"} pending
             </p>
             <button
@@ -1461,7 +1461,7 @@ export default function LiveEntry() {
             {/* One-time hint */}
             {showDrillHint && (
               <div className="mt-2 bg-brand-light/20 border border-brand-primary/20 text-brand-primary rounded-lg p-2 text-xs flex items-center justify-between">
-                <span>Tip: Use the drill buttons above or ←/→ keys to switch drills.</span>
+                <span>Tip: Use the drill buttons above or the left and right arrow keys to switch drills.</span>
                 <button
                   className="text-brand-primary hover:text-brand-secondary underline ml-2"
                   onClick={() => { setShowDrillHint(false); try { if (storageKeys) localStorage.setItem(storageKeys.drillHint, '1'); } catch { /* ignore */ } }}
@@ -1518,7 +1518,7 @@ export default function LiveEntry() {
             {/* Review banner when complete */}
             {selectedDrill && completionPct === 100 && !reviewDismissed[selectedDrill] && (
               <div className="bg-semantic-success/10 border border-semantic-success/30 text-semantic-success rounded-lg p-3 flex items-center justify-between">
-                <div className="text-sm font-medium">Drill Complete — Review?</div>
+                <div className="text-sm font-medium">Drill Complete. Review?</div>
                 <div className="flex items-center gap-2">
                   <button onClick={() => setShowEditModal(true)} className="text-sm bg-semantic-success hover:bg-green-700 text-white px-3 py-1 rounded">Open Review</button>
                   <button
@@ -1601,7 +1601,7 @@ export default function LiveEntry() {
                         : 'text-gray-600 hover:text-gray-900'
                     }`}
                   >
-                    📝 Standard
+                    Standard
                     <div className="text-xs text-gray-500 mt-0.5">Player + Score</div>
                   </button>
                   <button
@@ -1619,7 +1619,7 @@ export default function LiveEntry() {
                         : 'text-gray-600 hover:text-gray-900'
                     }`}
                   >
-                    ⚡ Rapid Entry
+                    Rapid Entry
                     <div className="text-xs mt-0.5" style={{ opacity: rapidEntryMode ? 0.9 : 0.7 }}>
                       # SCORE
                     </div>
@@ -1888,7 +1888,7 @@ export default function LiveEntry() {
                     </button>
                   </div>
                   {ocrScanning && (
-                    <p className="text-sm text-brand-primary mt-1 animate-pulse">Reading score from photo…</p>
+                    <p className="text-sm text-brand-primary mt-1 animate-pulse">Reading score from photo.</p>
                   )}
                   {showExistingScoreHint && (
                     <p className="text-xs text-amber-700 mt-1">
@@ -1921,6 +1921,7 @@ export default function LiveEntry() {
                 {/* Submit Button */}
                 <button
                   type="submit"
+                  data-testid="submit-score"
                   disabled={loading || (!submitSuccess && (!playerId || !score || isCurrentDrillLocked || combineIsLocked))}
                   className={`w-full font-bold text-xl py-4 rounded-lg transition-all duration-200 flex items-center justify-center gap-2
                     ${submitSuccess 
@@ -1946,7 +1947,7 @@ export default function LiveEntry() {
                 to="/live-standings"
                 className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-xl flex items-center justify-center gap-2 transition shadow"
               >
-                View Rankings →
+                View Rankings
               </Link>
               <div className="text-xs text-gray-500 text-center mt-2">Rankings update automatically as you enter scores.</div>
             </div>
@@ -1959,7 +1960,7 @@ export default function LiveEntry() {
                   onClick={() => handleDrillSwitch(nextDrill.key)}
                   className="flex-1 bg-brand-primary hover:bg-brand-secondary text-white font-semibold py-3 rounded-lg transition shadow"
                 >
-                  Next Drill → {nextDrill.label}
+                  Next Drill {nextDrill.label}
                 </button>
               )}
               {recentEntries.length >= 3 && (userRole === 'organizer' || userRole === 'coach') && (
@@ -2025,7 +2026,7 @@ export default function LiveEntry() {
                       to="/players?tab=analyze"
                       className="text-brand-primary hover:text-brand-secondary text-sm font-medium"
                     >
-                      View All →
+                      View All
                     </Link>
                   </div>
                 </div>
@@ -2095,7 +2096,7 @@ export default function LiveEntry() {
                         .slice(0, 50)
                         .map(p => (
                         <div key={p.id} className="text-sm text-gray-500 flex items-center gap-2 opacity-80 p-1 hover:bg-gray-50 rounded">
-                          <span className="w-16">#{p.number || '—'}</span>
+                          <span className="w-16">#{p.number || 'none'}</span>
                           <span className="flex-1 truncate">{p.name}</span>
                           <span className="text-xs text-semantic-warning">Missing</span>
                         </div>
@@ -2156,14 +2157,14 @@ export default function LiveEntry() {
                 }}
                 className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-3 rounded-lg transition"
               >
-                ← Go Back & Edit
+                Go Back and Edit
               </button>
               <button
                 onClick={confirmSubmitDespiteWarning}
                 autoFocus
                 className="flex-1 bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 rounded-lg shadow-lg transition"
               >
-                ✓ Submit Anyway
+                Submit Anyway
               </button>
             </div>
             
@@ -2232,7 +2233,7 @@ export default function LiveEntry() {
                 autoFocus
                 className="flex-1 bg-brand-primary hover:bg-brand-secondary text-white font-bold py-3 rounded-lg text-lg shadow-lg transition"
               >
-                ✓ Replace with {duplicateData.newScore}
+                Replace with {duplicateData.newScore}
               </button>
             </div>
             
@@ -2317,7 +2318,7 @@ export default function LiveEntry() {
                       }}
                       className="bg-brand-primary hover:bg-brand-secondary text-white text-sm px-3 py-2 rounded"
                     >
-                      {savingEditId === entry.id ? 'Saving…' : 'Save'}
+                      {savingEditId === entry.id ? 'Saving' : 'Save'}
                     </button>
                   </div>
                   <div className="mt-2">
