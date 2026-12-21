@@ -10,6 +10,14 @@ import { Link, useLocation } from 'react-router-dom';
 import { cacheInvalidation } from '../utils/dataCache';
 import { useDrills } from '../hooks/useDrills';
 import { useCombineLockState } from '../hooks/useCombineLockState';
+import {
+  countPendingScores,
+  createScoreIdempotencyKey,
+  enqueueScore,
+  flushScoreQueue,
+  isRetryableNetworkError,
+  removePendingScore,
+} from '../utils/scoreOfflineQueue';
 
 
 export default function LiveEntry() {
@@ -108,6 +116,8 @@ export default function LiveEntry() {
   const [playersExpanded, setPlayersExpanded] = useState(false);
   const [playerFilter, setPlayerFilter] = useState("");
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [pendingScoreCount, setPendingScoreCount] = useState(0);
+  const [flushingQueue, setFlushingQueue] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editValues, setEditValues] = useState({}); // {entryId: value}
   const [savingEditId, setSavingEditId] = useState(null);
@@ -936,6 +946,121 @@ export default function LiveEntry() {
     }
   };
   
+  const refreshPendingScoreCount = useCallback(async (eventId = selectedEvent?.id) => {
+    if (!eventId) {
+      setPendingScoreCount(0);
+      return 0;
+    }
+    try {
+      const count = await countPendingScores(eventId);
+      setPendingScoreCount(count);
+      return count;
+    } catch {
+      return 0;
+    }
+  }, [selectedEvent?.id]);
+
+  const applySuccessfulScore = useCallback((submitPayload, numericScore, overrideDuplicate, drillResultId, idempotencyKey, pending) => {
+    const entry = {
+      id: Date.now(),
+      drillResultId: drillResultId || null,
+      idempotencyKey,
+      pending: !!pending,
+      playerId: submitPayload.playerId,
+      playerNumber: submitPayload.playerNumber,
+      playerName: submitPayload.playerName,
+      drill: drills.find(d => d.key === submitPayload.drillKey),
+      score: numericScore,
+      timestamp: new Date(),
+      overridden: overrideDuplicate,
+      note: submitPayload.noteValue || ""
+    };
+
+    setRecentEntries(prev => [entry, ...prev.slice(0, 9)]);
+    setEntriesInCurrentDrill(prev => prev + 1);
+    setSubmitSuccess(true);
+    setTimeout(() => setSubmitSuccess(false), 300);
+
+    setPlayerNumber("");
+    setPlayerName("");
+    setPlayerId("");
+    setInputValue("");
+    setScore("");
+    setNote("");
+    setShowNote(false);
+    setShowDuplicateDialog(false);
+    setDuplicateData(null);
+    setDrillSwitchNotice(null);
+
+    cacheInvalidation.playersUpdated(selectedEvent.id);
+    setPlayers(prev => prev.map(p => (
+      p.id === submitPayload.playerId ? { ...p, [submitPayload.drillKey]: numericScore } : p
+    )));
+
+    setTimeout(() => {
+      if (rapidEntryMode) {
+        rapidEntryRef.current?.focus();
+      } else {
+        playerNumberRef.current?.focus();
+      }
+    }, 100);
+
+    schedulePlayersRefresh();
+  }, [drills, rapidEntryMode, schedulePlayersRefresh, selectedEvent?.id]);
+
+  const flushPendingScores = useCallback(async () => {
+    if (!selectedEvent?.id || flushingQueue) return;
+    setFlushingQueue(true);
+    try {
+      const result = await flushScoreQueue({
+        eventId: selectedEvent.id,
+        submitFn: (payload) => api.post('/drill-results/', payload),
+      });
+      if (result.flushed.length > 0) {
+        const idByKey = {};
+        result.flushed.forEach(({ item, response }) => {
+          idByKey[item.idempotency_key] = response?.data?.id || null;
+        });
+        setRecentEntries(prev => prev.map(entry => (
+          entry.idempotencyKey && idByKey[entry.idempotencyKey]
+            ? { ...entry, drillResultId: idByKey[entry.idempotencyKey], pending: false }
+            : entry
+        )));
+        cacheInvalidation.playersUpdated(selectedEvent.id);
+        schedulePlayersRefresh();
+      }
+      setPendingScoreCount(result.remaining);
+    } catch {
+      await refreshPendingScoreCount(selectedEvent.id);
+    } finally {
+      setFlushingQueue(false);
+    }
+  }, [flushingQueue, refreshPendingScoreCount, schedulePlayersRefresh, selectedEvent?.id]);
+
+  useEffect(() => {
+    if (!selectedEvent?.id) return undefined;
+    refreshPendingScoreCount(selectedEvent.id).then((count) => {
+      if (count > 0 && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+        flushPendingScores();
+      }
+    });
+    const onOnline = () => {
+      flushPendingScores();
+    };
+    window.addEventListener('online', onOnline);
+    const intervalId = window.setInterval(() => {
+      refreshPendingScoreCount(selectedEvent.id).then((count) => {
+        if (count > 0 && navigator.onLine !== false) {
+          flushPendingScores();
+        }
+      });
+    }, 5000);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.clearInterval(intervalId);
+    };
+  }, [selectedEvent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const submitScore = async (overrideDuplicate = false, payloadOverride = null) => {
     // Early guard against duplicate submits from fast repeated key presses/clicks.
     if (loading) return false;
@@ -962,82 +1087,73 @@ export default function LiveEntry() {
     }
 
     setLoading(true);
-    
+
+    const recordedAt = new Date().toISOString();
+    const idempotencyKey = createScoreIdempotencyKey({
+      eventId: selectedEvent.id,
+      playerId: submitPayload.playerId,
+      drillKey: submitPayload.drillKey,
+      value: numericScore,
+      recordedAt,
+    });
+    const requestPayload = {
+      player_id: submitPayload.playerId,
+      type: submitPayload.drillKey,
+      value: numericScore,
+      event_id: selectedEvent.id,
+      recorded_at: recordedAt,
+      notes: submitPayload.noteValue || "",
+      idempotency_key: idempotencyKey,
+    };
+
     try {
-      const response = await api.post('/drill-results/', {
-        player_id: submitPayload.playerId,
-        type: submitPayload.drillKey,
-        value: numericScore,
-        event_id: selectedEvent.id
+      await enqueueScore({
+        idempotency_key: idempotencyKey,
+        event_id: selectedEvent.id,
+        payload: requestPayload,
+        created_at: recordedAt,
       });
-      
-      // Add to recent entries
-      const entry = {
-        id: Date.now(),
-        drillResultId: response.data.id, // Capture backend ID for undo
-        playerId: submitPayload.playerId,
-        playerNumber: submitPayload.playerNumber,
-        playerName: submitPayload.playerName,
-        drill: drills.find(d => d.key === submitPayload.drillKey),
-        score: numericScore,
-        timestamp: new Date(),
-        overridden: overrideDuplicate,
-        note: submitPayload.noteValue || ""
-      };
-      
-      setRecentEntries(prev => [entry, ...prev.slice(0, 9)]); // Keep last 10
-      
-      // Track entries in current drill for switch protection
-      setEntriesInCurrentDrill(prev => prev + 1);
-      
-      setSubmitSuccess(true);
-      setTimeout(() => setSubmitSuccess(false), 300);
-      
-      // Reset form
-      setPlayerNumber("");
-      setPlayerName("");
-      setPlayerId("");
-      setInputValue("");
-      setScore("");
-      setNote("");
-      setShowNote(false);
-      setShowDuplicateDialog(false);
-      setDuplicateData(null);
-      // A successful save means current work is now committed; stale undo should be removed.
-      setDrillSwitchNotice(null);
-      
-      // Invalidate cache to ensure live standings update immediately
-      cacheInvalidation.playersUpdated(selectedEvent.id);
+      await refreshPendingScoreCount(selectedEvent.id);
 
-      // Small optimistic update avoids temporary stale completion/missing-player UI
-      // while deferred background refresh catches up with backend state.
-      setPlayers(prev => prev.map(p => (
-        p.id === submitPayload.playerId ? { ...p, [submitPayload.drillKey]: numericScore } : p
-      )));
-
-      // Auto-focus next-entry field immediately (critical path).
-      setTimeout(() => {
-        if (rapidEntryMode) {
-          rapidEntryRef.current?.focus();
-        } else {
-          playerNumberRef.current?.focus();
-        }
-      }, 100);
-
-      // Defer player refresh so next entry is not blocked on network.
-      schedulePlayersRefresh();
+      const response = await api.post('/drill-results/', requestPayload);
+      await removePendingScore(idempotencyKey);
+      await refreshPendingScoreCount(selectedEvent.id);
+      applySuccessfulScore(
+        submitPayload,
+        numericScore,
+        overrideDuplicate,
+        response.data.id,
+        idempotencyKey,
+        false
+      );
       return true;
-      
     } catch (error) {
-      // Check if error is due to combine being locked
+      if (isRetryableNetworkError(error)) {
+        await refreshPendingScoreCount(selectedEvent.id);
+        applySuccessfulScore(
+          submitPayload,
+          numericScore,
+          overrideDuplicate,
+          null,
+          idempotencyKey,
+          true
+        );
+        return true;
+      }
+
+      try {
+        await removePendingScore(idempotencyKey);
+        await refreshPendingScoreCount(selectedEvent.id);
+      } catch {
+        // Keep the original submit error if queue cleanup fails.
+      }
+
       const { isLockError, userMessage } = await handleSubmitError(error);
-      
+
       if (isLockError) {
-        // Combine was locked - show specific message
         showError(userMessage);
         console.log('[LOCK] Score submission blocked - combine is locked');
       } else {
-        // Generic error
         showError(userMessage);
       }
       return false;
@@ -1055,8 +1171,10 @@ export default function LiveEntry() {
   const handleUndoConfirm = async () => {
     if (!entryToUndo) return;
     
-    // Perform true backend undo if we have the ID
-    if (entryToUndo.drillResultId) {
+    if (entryToUndo.pending && entryToUndo.idempotencyKey) {
+      await removePendingScore(entryToUndo.idempotencyKey);
+      await refreshPendingScoreCount(selectedEvent.id);
+    } else if (entryToUndo.drillResultId) {
       try {
         await api.delete(`/drill-results/${entryToUndo.drillResultId}?event_id=${selectedEvent.id}&player_id=${entryToUndo.playerId}`);
         
@@ -1275,6 +1393,22 @@ export default function LiveEntry() {
       <div className="max-w-lg mx-auto p-4 space-y-6">
         {/* Combine Lock Banner */}
         <CombineLockedBanner isLocked={combineIsLocked} message={lockMessage} />
+
+        {pendingScoreCount > 0 && (
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 flex items-center justify-between gap-3">
+            <p className="text-sm text-amber-900">
+              {pendingScoreCount} {pendingScoreCount === 1 ? "score" : "scores"} pending
+            </p>
+            <button
+              type="button"
+              onClick={() => flushPendingScores()}
+              disabled={flushingQueue}
+              className="bg-brand-primary hover:opacity-90 disabled:bg-gray-300 text-white text-sm font-medium px-3 py-2 rounded-lg"
+            >
+              {flushingQueue ? "Retrying" : "Retry now"}
+            </button>
+          </div>
+        )}
         
         {/* Drill Selection */}
         {!selectedDrill || !drillConfirmed ? (
@@ -2138,12 +2272,39 @@ export default function LiveEntry() {
                         if (isNaN(newVal)) return;
                         try {
                           setSavingEditId(entry.id);
-                          await api.post('/drill-results/', {
+                          const recordedAt = new Date().toISOString();
+                          const idempotencyKey = createScoreIdempotencyKey({
+                            eventId: selectedEvent.id,
+                            playerId: entry.playerId,
+                            drillKey: entry.drill.key,
+                            value: newVal,
+                            recordedAt,
+                          });
+                          const requestPayload = {
                             player_id: entry.playerId,
                             type: entry.drill.key,
                             value: newVal,
-                            event_id: selectedEvent.id
+                            event_id: selectedEvent.id,
+                            recorded_at: recordedAt,
+                            notes: editNotes[entry.id] ?? entry.note ?? "",
+                            idempotency_key: idempotencyKey,
+                          };
+                          await enqueueScore({
+                            idempotency_key: idempotencyKey,
+                            event_id: selectedEvent.id,
+                            payload: requestPayload,
+                            created_at: recordedAt,
                           });
+                          try {
+                            await api.post('/drill-results/', requestPayload);
+                            await removePendingScore(idempotencyKey);
+                          } catch (editError) {
+                            if (!isRetryableNetworkError(editError)) {
+                              await removePendingScore(idempotencyKey);
+                              throw editError;
+                            }
+                          }
+                          await refreshPendingScoreCount(selectedEvent.id);
                           // Update local recentEntries (including note if changed)
                           setRecentEntries(prev => prev.map(e => e.id === entry.id ? { ...e, score: newVal, overridden: true, note: editNotes[entry.id] ?? e.note } : e));
                           cacheInvalidation.playersUpdated(selectedEvent.id);
