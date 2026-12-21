@@ -12,7 +12,7 @@ const getWelcomeContent = () => {
     title: "Digital Combine Management",
     subtitle: "Turn your phone into a professional sports combine timer. Track performance, generate rankings, and share instant digital reports.",
     buttonText: "Get Started Free",
-    hook: "📱 Replace clipboards with instant digital scoring"
+    hook: "Replace clipboards with instant digital scoring"
   };
 };
 
@@ -112,7 +112,7 @@ export default function Welcome() {
                 navigate("/signup");
               }}
             >
-              🚀 Start Setup Now
+              Start Setup Now
             </Button>
             
             {/* Secondary: Proof for skeptical users */}

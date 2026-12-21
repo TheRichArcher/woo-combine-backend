@@ -77,7 +77,7 @@ function nextActionFromCounts({ isPlayersLoading, hasPlayersError, playerCount, 
     return { text: 'Next: Add your players', route: '/players?action=import', tone: 'bg-amber-50 border-amber-200 text-amber-900' };
   }
   if (isLocked) {
-    return { text: 'Scoring locked — view rankings', route: '/live-standings', tone: 'bg-gray-50 border-gray-200 text-gray-700' };
+    return { text: 'Scoring locked: view rankings', route: '/live-standings', tone: 'bg-gray-50 border-gray-200 text-gray-700' };
   }
   if (isStaff && scoredCount <= 0) {
     return { text: 'Ready for Combine Day', route: '/live-entry', tone: 'bg-green-50 border-green-200 text-green-900' };
