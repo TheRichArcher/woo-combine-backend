@@ -15,7 +15,6 @@ import { calculateOptimizedRankings, calculateOptimizedRankingsAcrossAll } from 
 import { getDrillsFromTemplate, getPresetsFromTemplate } from '../constants/drillTemplates';
 import { readViewerInviteEventContext, VIEWER_INVITE_EVENT_CONTEXT_KEY } from '../lib/viewerInviteContext';
 import { formatViewerPlayerName } from '../utils/playerDisplayName';
-import OpenWooDraftButton from '../draft_v2/components/OpenWooDraftButton';
 import SendToWooDraftButton from '../draft_v2/components/SendToWooDraftButton';
 
 const isQrDebugEnabled = () => {
@@ -469,7 +468,6 @@ export default function LiveStandings() {
           <p className="text-gray-600 mb-4">{selectedEvent.name}</p>
           {canUseStaffTools ? (
             <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-              <OpenWooDraftButton />
               <SendToWooDraftButton
                 eventId={selectedEvent?.id}
                 leagueId={selectedLeagueId}

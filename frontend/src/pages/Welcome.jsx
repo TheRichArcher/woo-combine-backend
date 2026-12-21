@@ -130,6 +130,13 @@ export default function Welcome() {
                 <div className="text-xs text-gray-500 mt-0.5">Setup → Live Entry → Rankings → Export (no signup)</div>
               </div>
             </Button>
+            <Button
+              size="lg"
+              className="w-full"
+              onClick={() => navigate("/woo-draft")}
+            >
+              Open Woo-Draft
+            </Button>
           </div>
         </div>
 

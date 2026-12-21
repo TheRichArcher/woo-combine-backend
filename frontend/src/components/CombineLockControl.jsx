@@ -3,8 +3,9 @@ import { Lock, Unlock, AlertTriangle, CheckCircle, Loader2, Shield } from 'lucid
 import api from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { useEvent } from '../context/EventContext';
-import OpenWooDraftButton from '../draft_v2/components/OpenWooDraftButton';
 import SendToWooDraftButton from '../draft_v2/components/SendToWooDraftButton';
+import { setBundleAccess } from '../draft_v2/bundle';
+import useBundleAccess from '../draft_v2/useBundleAccess';
 
 export default function CombineLockControl({ leagueId, event }) {
   const [isLocking, setIsLocking] = useState(false);
@@ -12,6 +13,7 @@ export default function CombineLockControl({ leagueId, event }) {
   const [lockReason, setLockReason] = useState('');
   const { showSuccess, showError } = useToast();
   const { refreshEvents } = useEvent();
+  const bundleAccess = useBundleAccess();
 
   const isLocked = event?.isLocked || false;
   const eventId = event?.id;
@@ -243,12 +245,21 @@ export default function CombineLockControl({ leagueId, event }) {
           )}
 
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <OpenWooDraftButton />
-            <SendToWooDraftButton
-              eventId={eventId}
-              leagueId={leagueId}
-              eventName={event?.name}
-            />
+            {bundleAccess ? (
+              <SendToWooDraftButton
+                eventId={eventId}
+                leagueId={leagueId}
+                eventName={event?.name}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setBundleAccess()}
+                className="inline-flex items-center justify-center rounded-lg bg-slate-800 px-4 py-2.5 text-sm font-semibold text-white shadow-sm"
+              >
+                Add Woo-Draft to this combine
+              </button>
+            )}
           </div>
         </div>
       </div>

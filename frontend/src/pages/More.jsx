@@ -2,6 +2,8 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useEvent } from '../context/EventContext';
 import { useAuth } from '../context/AuthContext';
+import { prepareCombineHandoff, readLinkedRoom, setBundleAccess } from '../draft_v2/bundle';
+import useBundleAccess from '../draft_v2/useBundleAccess';
 
 function Section({ title, children }) {
   return (
@@ -52,8 +54,28 @@ function Item({ to, onClick, icon, label, desc, disabled }) {
 
 export default function More() {
   const { selectedEvent } = useEvent();
-  const { userRole } = useAuth();
+  const { userRole, selectedLeagueId } = useAuth();
   const navigate = useNavigate();
+  const bundleAccess = useBundleAccess();
+
+  const openWooDraft = async () => {
+    setBundleAccess();
+    const linked = readLinkedRoom(selectedEvent?.id);
+    if (linked) {
+      navigate(`/woo-draft/rooms/${linked}`);
+      return;
+    }
+    try {
+      await prepareCombineHandoff({
+        eventId: selectedEvent?.id,
+        leagueId: selectedLeagueId,
+        eventName: selectedEvent?.name,
+      });
+    } catch {
+      // The roster page can still open if snapshot loading fails.
+    }
+    navigate('/woo-draft/new?source=combine');
+  };
   const isOrganizer = userRole === 'organizer';
   const isCoach = userRole === 'coach';
   const isStaff = isOrganizer || isCoach;
@@ -114,12 +136,14 @@ export default function More() {
               desc="Auto-balance teams from live results"
               to="/team-formation"
             />
-            <Item
-              icon="🏆"
-              label="Draft"
-              desc="Run or manage live draft sessions"
-              to="/drafts"
-            />
+            {bundleAccess ? (
+              <Item
+                icon="🏆"
+                label="Draft"
+                desc="Run or manage live draft sessions"
+                onClick={openWooDraft}
+              />
+            ) : null}
           </Section>
         )}
 

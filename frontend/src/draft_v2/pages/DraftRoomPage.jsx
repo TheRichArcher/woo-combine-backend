@@ -26,6 +26,7 @@ import {
   currentTeam,
   isCommissioner,
 } from '../roomState';
+import { draftJoinPath } from '../paths';
 import { readDraftSession } from '../session';
 import useDraftRoomSocket from '../useDraftRoomSocket';
 
@@ -56,7 +57,7 @@ export default function DraftRoomPage() {
 
   useEffect(() => {
     if (!session) {
-      navigate(`/draft-v2/join`);
+      navigate(draftJoinPath());
     }
   }, [session, navigate]);
 

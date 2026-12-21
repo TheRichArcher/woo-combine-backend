@@ -16,6 +16,9 @@ import { useToast } from '../context/ToastContext';
 import { Menu, ChevronDown, Settings, LogOut, X, Edit, Users, Plus, UserPlus, Bell, BellOff, CreditCard, HelpCircle, MessageCircle, Heart, QrCode, Wrench, ArrowRight, ClipboardCheck, BarChart3 } from 'lucide-react';
 import EventSwitcher from './EventSwitcher';
 import { isViewerInviteEventScopedSession } from '../lib/viewerInviteContext';
+import AppSwitcher from '../draft_v2/components/AppSwitcher';
+import { prepareCombineHandoff, readLinkedRoom, setBundleAccess } from '../draft_v2/bundle';
+import useBundleAccess from '../draft_v2/useBundleAccess';
 
 // Notification settings helper
 const NOTIFICATION_STORAGE_KEY = 'woo-combine-notifications-enabled';
@@ -251,8 +254,9 @@ function ProfileModal({ isOpen, onClose, user, userRole, onLogout, hideEventSwit
 }
 
 export default function Navigation() {
-  const { user, userRole } = useAuth();
+  const { user, userRole, selectedLeagueId } = useAuth();
   const { selectedEvent } = useEvent();
+  const bundleAccess = useBundleAccess();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [eventSwitcherOpen, setEventSwitcherOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -332,6 +336,30 @@ export default function Navigation() {
       setEventSwitcherOpen(false);
     }
   }, [isViewerInviteLockedSession, eventSwitcherOpen]);
+
+  const openWooDraft = async (event) => {
+    event?.preventDefault?.();
+    setBundleAccess();
+    const linked = readLinkedRoom(selectedEvent?.id);
+    if (linked) {
+      navigate(`/woo-draft/rooms/${linked}`);
+      if (mobileOpen) closeMobile();
+      setToolsOpen(false);
+      return;
+    }
+    try {
+      await prepareCombineHandoff({
+        eventId: selectedEvent?.id,
+        leagueId: selectedLeagueId,
+        eventName: selectedEvent?.name,
+      });
+    } catch {
+      // The roster page can still open if snapshot loading fails.
+    }
+    navigate('/woo-draft/new?source=combine');
+    if (mobileOpen) closeMobile();
+    setToolsOpen(false);
+  };
 
   const handleLogout = async () => {
     try {
@@ -415,6 +443,16 @@ export default function Navigation() {
                 </div>
              </button>
           )}
+
+          {bundleAccess ? (
+            <div className="flex flex-shrink-0">
+              <AppSwitcher
+                active="combine"
+                combineTo="/coach"
+                onDraftClick={openWooDraft}
+              />
+            </div>
+          ) : null}
 
           {/* Center-Right: Main Navigation Links - Hidden on small mobile, shown on larger screens */}
           <div className="hidden sm:flex items-center gap-2 md:gap-4 flex-shrink-0">
@@ -507,10 +545,15 @@ export default function Navigation() {
                       Teams
                     </Link>
                   )}
-                  {isStaff && (
-                    <Link to="/drafts" onClick={(e) => { setToolsOpen(false); handleRestrictedNav(e, '/drafts', 'Draft'); }} className="block px-4 py-2 text-gray-700 hover:bg-gray-50" role="menuitem">
+                  {isStaff && bundleAccess && (
+                    <button
+                      type="button"
+                      onClick={(e) => { handleRestrictedNav(e, '/woo-draft', 'Draft'); if (!e.defaultPrevented) openWooDraft(e); }}
+                      className="block w-full px-4 py-2 text-left text-gray-700 hover:bg-gray-50"
+                      role="menuitem"
+                    >
                       Draft
-                    </Link>
+                    </button>
                   )}
                   {isOrganizer && (
                     <Link to="/analytics" onClick={(e) => { setToolsOpen(false); handleRestrictedNav(e, '/analytics', 'Analytics'); }} className="block px-4 py-2 text-gray-700 hover:bg-gray-50" role="menuitem">
@@ -676,14 +719,23 @@ export default function Navigation() {
                 Teams
               </Link>
             )}
-            {isStaff && (
-              <Link 
-                to="/drafts" 
-                className="px-4 py-3 text-gray-700 hover:bg-gray-50 border-b border-gray-100"
-                onClick={(e) => handleRestrictedNav(e, '/drafts', 'Draft')}
+            {bundleAccess ? (
+              <div className="px-4 py-3 border-b border-gray-100">
+                <AppSwitcher
+                  active="combine"
+                  combineTo="/coach"
+                  onDraftClick={openWooDraft}
+                />
+              </div>
+            ) : null}
+            {isStaff && bundleAccess && (
+              <button
+                type="button"
+                className="w-full px-4 py-3 text-left text-gray-700 hover:bg-gray-50 border-b border-gray-100"
+                onClick={(e) => { handleRestrictedNav(e, '/woo-draft', 'Draft'); if (!e.defaultPrevented) openWooDraft(e); }}
               >
                 Draft
-              </Link>
+              </button>
             )}
             {isOrganizer && (
               <Link 

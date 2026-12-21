@@ -43,7 +43,7 @@ describe('standalone CSV upload wizard', () => {
     await waitFor(() => {
       expect(screen.getByTestId('csv-ok')).toHaveTextContent('2 players ready');
     });
-    expect(screen.getByText('Alex Kim')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Alex Kim')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continue' })).not.toBeDisabled();
   });
 });

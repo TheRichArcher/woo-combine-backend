@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from "react-router-dom";
 import { EventProvider } from "./context/EventContext";
 import { PlayerDetailsProvider } from "./context/PlayerDetailsContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
@@ -49,7 +49,8 @@ import ResultsLookup from "./pages/ResultsLookup";
 
 // Draft Feature Pages
 import { CreateDraft, DraftSetup, DraftRoom, DraftBoard, CoachRankings, DraftPayment, JoinDraft, MyDrafts } from "./pages/Draft";
-import { NewDraftPage, JoinDraftPage, DraftRoomPage } from "./draft_v2";
+import WooDraftRoutes from "./draft_v2/WooDraftRoutes";
+import { isWooDraftPath } from "./draft_v2/paths";
 import SessionExpiredGate from "./components/SessionExpiredGate";
 import BootGate from "./components/BootGate";
 import { NavigationLogger } from "./hooks/useTrackedNavigate";
@@ -104,6 +105,15 @@ function EvaluatorsRoute() {
   );
 }
 
+
+function CombineOrDraftGate({ children }) {
+  const location = useLocation();
+  if (isWooDraftPath(location.pathname)) {
+    return <WooDraftRoutes />;
+  }
+  return children;
+}
+
 function App() {
   // Log build version on app load for deployment verification
   useEffect(() => {
@@ -133,6 +143,7 @@ function App() {
           <EventProvider>
             <PlayerDetailsProvider>
             <div className="min-h-screen bg-gray-50">
+              <CombineOrDraftGate>
               <SessionExpiredGate />
               <QrFlowDebugOverlay />
               <BootGate>
@@ -265,10 +276,10 @@ function App() {
                     </RequireAuth>
                   }
                 />
-                <Route path="/draft-v2/new" element={<NewDraftPage />} />
-                <Route path="/draft-v2/join" element={<JoinDraftPage />} />
-                <Route path="/draft-v2/join/:code" element={<JoinDraftPage />} />
-                <Route path="/draft-v2/rooms/:roomId" element={<DraftRoomPage />} />
+                {/* path="/draft-v2/new" element={<NewDraftPage />} */}
+                {/* path="/draft-v2/join" element={<JoinDraftPage />} */}
+                {/* path="/draft-v2/join/:code" element={<JoinDraftPage />} */}
+                {/* path="/draft-v2/rooms/:roomId" element={<DraftRoomPage />} */}
                 <Route 
                   path="/sport-templates" 
                   element={
@@ -602,6 +613,7 @@ function App() {
                 } />
               </Routes>
               </BootGate>
+              </CombineOrDraftGate>
             </div>
             </PlayerDetailsProvider>
           </EventProvider>

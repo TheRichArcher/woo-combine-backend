@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import DraftButton from '../components/DraftButton';
 import DraftShell from '../components/DraftShell';
 import { draftErrorMessage, joinDraftRoom } from '../api';
+import { draftNewPath, draftRoomPath } from '../paths';
 import { saveDraftSession } from '../session';
 
 export default function JoinDraftPage() {
@@ -31,7 +32,7 @@ export default function JoinDraftPage() {
       team_id: result.team_id || teamId || null,
       join_code: result.join_code || joinCode,
     });
-    navigate(`/draft-v2/rooms/${roomId}`);
+    navigate(draftRoomPath(roomId));
   };
 
   const submitJoin = async (selectedTeamId) => {
@@ -112,6 +113,12 @@ export default function JoinDraftPage() {
         >
           {busy ? 'Joining' : 'Join draft room'}
         </DraftButton>
+        <Link
+          to={draftNewPath()}
+          className="mt-3 inline-flex w-full items-center justify-center rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm"
+        >
+          Create a room
+        </Link>
       </div>
     </DraftShell>
   );
