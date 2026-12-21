@@ -120,9 +120,18 @@ class DataImporter:
         # preserved in parsed rows so import mapping can route them into household
         # metadata fields.
         PARENT_COLUMN_PREFIXES = (
-            "user_first", "user_last", "user_name", "user_email",
-            "parent_first", "parent_last", "parent_name", "parent_email",
-            "guardian_first", "guardian_last", "guardian_name", "guardian_email",
+            "user_first",
+            "user_last",
+            "user_name",
+            "user_email",
+            "parent_first",
+            "parent_last",
+            "parent_name",
+            "parent_email",
+            "guardian_first",
+            "guardian_last",
+            "guardian_name",
+            "guardian_email",
             "emergency_contact",
         )
         if clean.startswith(PARENT_COLUMN_PREFIXES):

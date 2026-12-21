@@ -15,6 +15,7 @@ from ..utils.star_rating import (
     get_star_rating_from_percentile,
     percentile_from_rank,
 )
+
 logger = logging.getLogger(__name__)
 
 _PUNCTUATION_RE = re.compile(r"[^a-z0-9\s]")
@@ -156,7 +157,9 @@ def _resolve_name_fields(player_data: Dict[str, Any]) -> Dict[str, str]:
     first_name = _normalize_name_part(
         player_data.get("first_name") or player_data.get("first")
     )
-    last_name = _normalize_name_part(player_data.get("last_name") or player_data.get("last"))
+    last_name = _normalize_name_part(
+        player_data.get("last_name") or player_data.get("last")
+    )
     combined_name = _normalize_name_part(player_data.get("name"))
 
     parsed_first, parsed_last = _split_full_name(combined_name)
@@ -165,9 +168,12 @@ def _resolve_name_fields(player_data: Dict[str, Any]) -> Dict[str, str]:
     if not last_name:
         last_name = parsed_last
 
-    display_name = " ".join(part for part in [first_name, last_name] if part).strip()
+    display_name = (
+        combined_name
+        or " ".join(part for part in [first_name, last_name] if part).strip()
+    )
     if not display_name:
-        display_name = combined_name or "Participant"
+        display_name = "Participant"
 
     return {
         "first_name": first_name,
@@ -184,7 +190,9 @@ def _build_positive_highlight(percentile: int) -> str:
     return ""
 
 
-def _is_tolerant_last_name_match(input_last_name: str, candidate_last_name: str) -> bool:
+def _is_tolerant_last_name_match(
+    input_last_name: str, candidate_last_name: str
+) -> bool:
     # Tolerant, directional matching for suffixes (e.g. "bradshaw" -> "bradshaw jr")
     # while still anchored to combine_number exact lookup.
     return (
@@ -202,7 +210,12 @@ def parent_results_lookup(request: Request, payload: ParentLookupRequest):
     normalized_last_name = _normalize_last_name(payload.last_name)
     number_query_values = _number_query_values(combine_number)
 
-    if not event_id or not combine_number or not normalized_last_name or not number_query_values:
+    if (
+        not event_id
+        or not combine_number
+        or not normalized_last_name
+        or not number_query_values
+    ):
         raise HTTPException(status_code=404, detail=LOOKUP_FAILURE_MESSAGE)
 
     try:
@@ -316,7 +329,12 @@ def parent_results_lookup(request: Request, payload: ParentLookupRequest):
         matched_event_id = matched_player.get("event_id") or event_id
 
         all_player_docs = execute_with_timeout(
-            lambda: list(db.collection("events").document(event_id).collection("players").stream()),
+            lambda: list(
+                db.collection("events")
+                .document(event_id)
+                .collection("players")
+                .stream()
+            ),
             timeout=15,
             operation_name="parent report lookup event players",
         )
@@ -327,7 +345,9 @@ def parent_results_lookup(request: Request, payload: ParentLookupRequest):
             data["id"] = doc.id
             all_players.append(data)
 
-        target_player = next((p for p in all_players if p.get("id") == matched_doc.id), None)
+        target_player = next(
+            (p for p in all_players if p.get("id") == matched_doc.id), None
+        )
         if not target_player:
             raise HTTPException(status_code=404, detail=LOOKUP_FAILURE_MESSAGE)
 
@@ -368,7 +388,9 @@ def parent_results_lookup(request: Request, payload: ParentLookupRequest):
             ),
             len(composite_rankings),
         )
-        overall_percentile = percentile_from_rank(target_rank, len(composite_rankings)) or 0
+        overall_percentile = (
+            percentile_from_rank(target_rank, len(composite_rankings)) or 0
+        )
         star_rating = get_star_rating_from_percentile(overall_percentile)
         resolved_name_fields = _resolve_name_fields(target_player)
         canonical_drill_metrics = build_canonical_drill_metrics_for_cohort(

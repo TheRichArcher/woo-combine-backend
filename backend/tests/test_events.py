@@ -2,7 +2,9 @@ import os
 from backend.tests.conftest import make_jwt
 
 
-def test_create_list_get_update_delete_event_flow(app_client, fake_db, organizer_headers):
+def test_create_list_get_update_delete_event_flow(
+    app_client, fake_db, organizer_headers
+):
     # Seed league
     fake_db.collection("leagues").document("league-1").set(
         {"name": "League", "created_at": "2024-01-01T00:00:00Z"}
@@ -18,7 +20,7 @@ def test_create_list_get_update_delete_event_flow(app_client, fake_db, organizer
     event_id = r.json()["event_id"]
 
     # List includes it
-    r2 = app_client.get(f"/api/leagues/league-1/events", headers=organizer_headers)
+    r2 = app_client.get("/api/leagues/league-1/events", headers=organizer_headers)
     assert r2.status_code == 200
     assert any(e["id"] == event_id for e in r2.json()["events"])
 
@@ -52,7 +54,7 @@ def test_create_list_get_update_delete_event_flow(app_client, fake_db, organizer
     assert r6.status_code == 200
 
     # Soft-deleted event excluded from list
-    r7 = app_client.get(f"/api/leagues/league-1/events", headers=organizer_headers)
+    r7 = app_client.get("/api/leagues/league-1/events", headers=organizer_headers)
     assert r7.status_code == 200
     assert all(e["id"] != event_id for e in r7.json()["events"])
 
@@ -97,9 +99,9 @@ def test_delete_event_blocks_live_entry(app_client, fake_db, organizer_headers):
 
     # Set live_entry_active
     fake_db.collection("events").document(event_id).update({"live_entry_active": True})
-    fake_db.collection("leagues").document("league-1").collection("events").document(event_id).update(
-        {"live_entry_active": True}
-    )
+    fake_db.collection("leagues").document("league-1").collection("events").document(
+        event_id
+    ).update({"live_entry_active": True})
 
     r2 = app_client.delete(
         f"/api/leagues/league-1/events/{event_id}",
@@ -108,7 +110,9 @@ def test_delete_event_blocks_live_entry(app_client, fake_db, organizer_headers):
     assert r2.status_code == 409
 
 
-def test_issue_delete_intent_token_returns_503_when_unconfigured(app_client, fake_db, organizer_headers):
+def test_issue_delete_intent_token_returns_503_when_unconfigured(
+    app_client, fake_db, organizer_headers
+):
     # No DELETE_TOKEN_SECRET_KEY in test env
     os.environ.pop("DELETE_TOKEN_SECRET_KEY", None)
     fake_db.collection("leagues").document("league-1").set({"name": "League"})
@@ -210,18 +214,24 @@ def test_scoped_viewer_can_read_invited_event_only(app_client, fake_db):
     _seed_two_events_in_league(fake_db)
     viewer_headers = _scoped_viewer_headers(fake_db)
 
-    invited = app_client.get("/api/leagues/league-1/events/event-1", headers=viewer_headers)
+    invited = app_client.get(
+        "/api/leagues/league-1/events/event-1", headers=viewer_headers
+    )
     assert invited.status_code == 200, invited.text
     assert invited.json()["id"] == "event-1"
 
-    blocked = app_client.get("/api/leagues/league-1/events/event-2", headers=viewer_headers)
+    blocked = app_client.get(
+        "/api/leagues/league-1/events/event-2", headers=viewer_headers
+    )
     assert blocked.status_code == 403, blocked.text
 
 
 def test_coach_cannot_read_unassigned_event(app_client, fake_db, coach_headers):
     _seed_two_events_in_league(fake_db)
 
-    blocked = app_client.get("/api/leagues/league-1/events/event-2", headers=coach_headers)
+    blocked = app_client.get(
+        "/api/leagues/league-1/events/event-2", headers=coach_headers
+    )
     assert blocked.status_code == 403, blocked.text
 
 
@@ -238,16 +248,22 @@ def test_scoped_viewer_event_list_excludes_uninvited_events(app_client, fake_db)
 def test_organizer_keeps_full_event_list_access(app_client, fake_db, organizer_headers):
     _seed_two_events_in_league(fake_db)
 
-    organizer_response = app_client.get("/api/leagues/league-1/events", headers=organizer_headers)
+    organizer_response = app_client.get(
+        "/api/leagues/league-1/events", headers=organizer_headers
+    )
     assert organizer_response.status_code == 200, organizer_response.text
     organizer_ids = {event["id"] for event in organizer_response.json()["events"]}
     assert organizer_ids == {"event-1", "event-2"}
 
 
-def test_coach_event_list_is_scoped_to_assigned_events(app_client, fake_db, coach_headers):
+def test_coach_event_list_is_scoped_to_assigned_events(
+    app_client, fake_db, coach_headers
+):
     _seed_two_events_in_league(fake_db)
 
-    coach_response = app_client.get("/api/leagues/league-1/events", headers=coach_headers)
+    coach_response = app_client.get(
+        "/api/leagues/league-1/events", headers=coach_headers
+    )
     assert coach_response.status_code == 200, coach_response.text
     coach_ids = {event["id"] for event in coach_response.json()["events"]}
     assert coach_ids == {"event-1"}
@@ -258,9 +274,9 @@ def test_scoped_viewer_players_read_is_event_scoped(app_client, fake_db):
     viewer_headers = _scoped_viewer_headers(fake_db)
 
     # Seed at least one player so endpoint can return normally for invited event.
-    fake_db.collection("events").document("event-1").collection("players").document("p1").set(
-        {"name": "Player One", "scores": {}}
-    )
+    fake_db.collection("events").document("event-1").collection("players").document(
+        "p1"
+    ).set({"name": "Player One", "scores": {}})
 
     allowed = app_client.get("/api/players?event_id=event-1", headers=viewer_headers)
     assert allowed.status_code == 200, allowed.text

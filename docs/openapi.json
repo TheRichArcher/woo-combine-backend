@@ -252,6 +252,51 @@
         ]
       }
     },
+    "/api/players/revert-import": {
+      "post": {
+        "tags": [
+          "Players"
+        ],
+        "summary": "Revert Import",
+        "description": "Revert a previous import using the provided undo log.\nRestores previous state or deletes created players.",
+        "operationId": "revert_import_api_players_revert_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/players/reset": {
       "delete": {
         "tags": [
@@ -304,16 +349,12 @@
         ],
         "summary": "Get Rankings",
         "operationId": "get_rankings_api_rankings_get",
-        "parameters": [
+        "security": [
           {
-            "name": "age_group",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Age Group"
-            }
-          },
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
           {
             "name": "event_id",
             "in": "query",
@@ -324,48 +365,19 @@
             }
           },
           {
-            "name": "weight_40m_dash",
+            "name": "age_group",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "number",
-              "title": "Weight 40M Dash"
-            }
-          },
-          {
-            "name": "weight_vertical_jump",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "number",
-              "title": "Weight Vertical Jump"
-            }
-          },
-          {
-            "name": "weight_catching",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "number",
-              "title": "Weight Catching"
-            }
-          },
-          {
-            "name": "weight_throwing",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "number",
-              "title": "Weight Throwing"
-            }
-          },
-          {
-            "name": "weight_agility",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "number",
-              "title": "Weight Agility"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Age Group"
             }
           }
         ],
@@ -586,6 +598,7 @@
           "Leagues"
         ],
         "summary": "Get My Leagues",
+        "description": "Get all leagues that the current user is a member of.\n\nUses optimized fast-path lookup via user_memberships collection.\nFalls back to legacy subcollection scan if needed.",
         "operationId": "get_my_leagues_api_leagues_me_get",
         "responses": {
           "200": {
@@ -604,13 +617,14 @@
         ]
       }
     },
-    "/api/leagues": {
+    "/api/leagues/": {
       "post": {
         "tags": [
           "Leagues"
         ],
         "summary": "Create League",
-        "operationId": "create_league_api_leagues_post",
+        "description": "Create a new league.\n\nThe creating user is automatically added as an organizer member.\nUses atomic batch operation to create league, membership, and user_memberships entry.",
+        "operationId": "create_league_api_leagues__post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -656,6 +670,7 @@
           "Leagues"
         ],
         "summary": "Join League",
+        "description": "Join a league using a league code or event code.\n\nRequires verified email. Users cannot join as organizer via public code.\nSupports event codes - resolves to parent league automatically.",
         "operationId": "join_league_api_leagues_join__code__post",
         "security": [
           {
@@ -720,6 +735,7 @@
           "Leagues"
         ],
         "summary": "List Teams",
+        "description": "List all teams in a league.\n\nSupports optional pagination with page and limit parameters.",
         "operationId": "list_teams_api_leagues__league_id__teams_get",
         "security": [
           {
@@ -786,6 +802,7 @@
           "Leagues"
         ],
         "summary": "List Invitations",
+        "description": "List all pending invitations for a league.\n\nSupports optional pagination with page and limit parameters.",
         "operationId": "list_invitations_api_leagues__league_id__invitations_get",
         "security": [
           {
@@ -846,7 +863,306 @@
         }
       }
     },
+    "/api/leagues/{league_id}/members": {
+      "get": {
+        "tags": [
+          "Leagues"
+        ],
+        "summary": "List League Members",
+        "description": "List all members of a league with their roles and permissions.\n\nReturns member details including role, email, name, and disabled status.",
+        "operationId": "list_league_members_api_leagues__league_id__members_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "league_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "League Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leagues/{league_id}/members/{member_id}": {
+      "get": {
+        "tags": [
+          "Leagues"
+        ],
+        "summary": "Get League Member",
+        "description": "Get a specific member's details including role and write permissions.\n\nUsed by frontend to check coach write permissions for UI state (e.g., showing\nedit buttons vs read-only banner). Reads from the same dual-storage system as\nensure_league_access() for consistency with backend authorization.\n\nReturns membership record with: role, canWrite, name, email, disabled status.\n\nSECURITY: Non-organizers can only read their own membership details.",
+        "operationId": "get_league_member_api_leagues__league_id__members__member_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "league_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "League Id"
+            }
+          },
+          {
+            "name": "member_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Member Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leagues/{league_id}/members/{member_id}/status": {
+      "patch": {
+        "tags": [
+          "Leagues"
+        ],
+        "summary": "Update Member Status",
+        "operationId": "update_member_status_api_leagues__league_id__members__member_id__status_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "league_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "League Id"
+            }
+          },
+          {
+            "name": "member_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Member Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Status Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leagues/{league_id}/members/{member_id}/write-permission": {
+      "patch": {
+        "tags": [
+          "Leagues"
+        ],
+        "summary": "Update Member Write Permission",
+        "description": "Update per-coach write permission (canWrite field).\n\nThis allows organizers to set individual coaches to read-only without\ndisabling their access entirely. Only applies when event is unlocked.\n\nIf event.isLocked = true, all non-organizers are read-only regardless\nof this setting.",
+        "operationId": "update_member_write_permission_api_leagues__league_id__members__member_id__write_permission_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "league_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "League Id"
+            }
+          },
+          {
+            "name": "member_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Member Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Permission Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/drill-results/": {
+      "get": {
+        "tags": [
+          "Drills"
+        ],
+        "summary": "List Drill Results",
+        "operationId": "list_drill_results_api_drill_results__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "player_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Player Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Drill Results Api Drill Results  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "Drills"
@@ -854,15 +1170,20 @@
         "summary": "Create Drill Result",
         "description": "Create a new drill result for a player",
         "operationId": "create_drill_result_api_drill_results__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DrillResultCreate"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -870,8 +1191,8 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Create Drill Result Api Drill Results  Post"
                 }
               }
@@ -887,12 +1208,146 @@
               }
             }
           }
-        },
+        }
+      }
+    },
+    "/api/drill-results/{result_id}": {
+      "put": {
+        "tags": [
+          "Drills"
+        ],
+        "summary": "Update Drill Result",
+        "operationId": "update_drill_result_api_drill_results__result_id__put",
         "security": [
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "parameters": [
+          {
+            "name": "result_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Result Id"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "player_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Player Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrillResultUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Drills"
+        ],
+        "summary": "Delete Drill Result",
+        "description": "Delete a specific drill result and revert the player's current score\nto the most recent previous entry (or remove it if none exist).",
+        "operationId": "delete_drill_result_api_drill_results__result_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "result_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Result Id"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "player_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Player Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/leagues/{league_id}/events": {
@@ -901,6 +1356,7 @@
           "Events"
         ],
         "summary": "List Events",
+        "description": "List all events in a league, ordered by creation date (newest first).\n\nAutomatically filters out soft-deleted events.\nSupports optional pagination with page and limit parameters.",
         "operationId": "list_events_api_leagues__league_id__events_get",
         "security": [
           {
@@ -980,6 +1436,7 @@
           "Events"
         ],
         "summary": "Create Event",
+        "description": "Create a new event/combine in a league.\n\nSupports drill template selection (football, soccer, basketball, etc.)\nand disabled drills configuration. Uses atomic batch write to create\nevent in both league subcollection and global events collection.\nPrevents duplicate events with same name and date.",
         "operationId": "create_event_api_leagues__league_id__events_post",
         "security": [
           {
@@ -1043,6 +1500,7 @@
           "Events"
         ],
         "summary": "Get Event",
+        "description": "Get details for a specific event.\n\nSearches both league subcollection and global events collection.\nReturns 404 for soft-deleted events.",
         "operationId": "get_event_api_leagues__league_id__events__event_id__get",
         "security": [
           {
@@ -1097,6 +1555,7 @@
           "Events"
         ],
         "summary": "Update Event",
+        "description": "Update event details including name, date, location, notes, and drill configuration.\n\nValidates drill template if changed. Updates both league subcollection\nand global events collection atomically.",
         "operationId": "update_event_api_leagues__league_id__events__event_id__put",
         "security": [
           {
@@ -1163,12 +1622,62 @@
           }
         }
       },
+      "options": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Delete Event Preflight",
+        "description": "CORS preflight handler for DELETE endpoint.\nReturns 200 OK to allow browser to proceed with actual DELETE request.\nCORSMiddleware adds the necessary headers automatically.",
+        "operationId": "delete_event_preflight_api_leagues__league_id__events__event_id__options",
+        "parameters": [
+          {
+            "name": "league_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "League Id"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "tags": [
           "Events"
         ],
         "summary": "Delete Event",
-        "description": "Delete an event and all associated data (requires organizer role)",
+        "description": "Soft-delete an event (requires organizer role).\n\nEvent is marked as deleted but retained for 30 days for recovery.\nValidates deletion target via required header X-Delete-Target-Event-Id.\nCannot delete events with active Live Entry.",
         "operationId": "delete_event_api_leagues__league_id__events__event_id__delete",
         "security": [
           {
@@ -1186,6 +1695,552 @@
               "title": "League Id"
             }
           },
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leagues/{league_id}/events/{event_id}/stats": {
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Get Event Stats",
+        "description": "Get event statistics for deletion warnings (player count, scores, etc.).\n\nUsed by frontend to show confirmation dialogs before destructive operations.\nReturns player count and whether any scores have been recorded.",
+        "operationId": "get_event_stats_api_leagues__league_id__events__event_id__stats_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "league_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "League Id"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leagues/{league_id}/events/{event_id}/delete-intent-token": {
+      "post": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Issue Delete Intent Token",
+        "description": "Issue a short-lived delete intent token for event deletion.\n\nToken is bound to user, league, and specific event.\nExpires in 5 minutes. Prevents UI drift, replay attacks,\nand unauthorized deletion attempts.",
+        "operationId": "issue_delete_intent_token_api_leagues__league_id__events__event_id__delete_intent_token_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "league_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "League Id"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leagues/{league_id}/events/{event_id}/lock": {
+      "patch": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Set Combine Lock Status",
+        "description": "Set global combine lock status (isLocked field).\n\nWhen locked:\n- Only organizers can edit scores, players, or drills\n- All coaches become read-only regardless of individual canWrite setting\n- Represents \"official end\" of combine\n\nOnly organizers can lock/unlock events.",
+        "operationId": "set_combine_lock_status_api_leagues__league_id__events__event_id__lock_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "league_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "League Id"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockCombineRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leagues/{league_id}/events/{event_id}/custom-drills": {
+      "post": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Create Custom Drill",
+        "description": "Create a custom drill for an event.\n\nCannot create custom drills after Live Entry has started.\nValidates name uniqueness and min/max value ranges.",
+        "operationId": "create_custom_drill_api_leagues__league_id__events__event_id__custom_drills_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "league_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "League Id"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomDrillCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "List Custom Drills",
+        "description": "List all custom drills for an event.\n\nReturns drills ordered by creation date with lock status.",
+        "operationId": "list_custom_drills_api_leagues__league_id__events__event_id__custom_drills_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "league_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "League Id"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leagues/{league_id}/events/{event_id}/custom-drills/{drill_id}": {
+      "put": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Update Custom Drill",
+        "description": "Update a custom drill's configuration.\n\nCannot update drills after Live Entry has started.\nValidates min/max value relationships.",
+        "operationId": "update_custom_drill_api_leagues__league_id__events__event_id__custom_drills__drill_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "league_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "League Id"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "drill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Drill Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomDrillUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Delete Custom Drill",
+        "description": "Delete a custom drill.\n\nCannot delete drills after Live Entry has started.\nPrevents deletion if any player scores exist for this drill.",
+        "operationId": "delete_custom_drill_api_leagues__league_id__events__event_id__custom_drills__drill_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "league_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "League Id"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "drill_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Drill Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leagues/{league_id}/events/{event_id}/schema": {
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Get League Event Schema Endpoint",
+        "description": "Get the drill schema for a specific league event.\nPrefer this endpoint over /events/{id}/schema as it reliably finds events in subcollections.",
+        "operationId": "get_league_event_schema_endpoint_api_leagues__league_id__events__event_id__schema_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "league_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "League Id"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{event_id}/schema": {
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Get Event Schema Endpoint",
+        "description": "Get the drill schema for an event, including all available drills.\nUsed by frontend for CSV import field mapping.",
+        "operationId": "get_event_schema_endpoint_api_events__event_id__schema_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
           {
             "name": "event_id",
             "in": "path",
@@ -1250,13 +2305,58 @@
           "Users"
         ],
         "summary": "Set user role",
-        "description": "Set the role for the current user with simplified auth for onboarding",
+        "description": "Set the role for the current user with centralized auth for onboarding",
         "operationId": "set_user_role_api_users_role_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SetRoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/users/pending-invite": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Store pending invite for user",
+        "description": "Store a pending invite for a user so it persists across authentication/verification flows",
+        "operationId": "store_pending_invite_api_users_pending_invite_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PendingInviteRequest"
               }
             }
           },
@@ -1371,7 +2471,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/events/{event_id}/evaluators": {
@@ -1645,15 +2750,34 @@
         "summary": "Get Batch Players",
         "description": "Get players for multiple events in a single request\nReduces API call overhead for pages that need data from multiple events",
         "operationId": "get_batch_players_api_batch_players_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Preview payload without fetching players",
+              "default": false,
+              "title": "Dry Run"
+            },
+            "description": "Preview payload without fetching players"
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/BatchPlayerRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -1674,12 +2798,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/batch/events": {
@@ -1690,15 +2809,34 @@
         "summary": "Get Batch Events",
         "description": "Get events for multiple leagues in a single request\nOptimizes dashboard loading and multi-league views",
         "operationId": "get_batch_events_api_batch_events_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Preview payload without fetching events",
+              "default": false,
+              "title": "Dry Run"
+            },
+            "description": "Preview payload without fetching events"
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/BatchEventRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -1719,12 +2857,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/batch/events-by-ids": {
@@ -1818,6 +2951,2710 @@
         }
       }
     },
+    "/api/events/{event_id}/parse-import": {
+      "post": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Parse Import File",
+        "description": "Parse an uploaded file (CSV/Excel) or pasted text into structured data\nfor review before importing. Does NOT save to database.\nNow includes:\n- Sport detection\n- Smart error correction\n- Duplicate detection\n- Multi-sheet Excel support\n- Image OCR\n- URL Import (Google Sheets)",
+        "operationId": "parse_import_file_api_events__event_id__parse_import_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_parse_import_file_api_events__event_id__parse_import_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meta/schema": {
+      "get": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Get Import Schema",
+        "description": "Return the schema definition for import mapping.\nFully schema-driven.",
+        "operationId": "get_import_schema_api_meta_schema_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sport",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "football",
+              "title": "Sport"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{event_id}/import-template": {
+      "get": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Get Import Template",
+        "description": "Download a pre-filled template with existing players (if any)\nand correct columns for the event.",
+        "operationId": "get_import_template_api_events__event_id__import_template_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "csv",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{event_id}/history": {
+      "get": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Get Import History",
+        "description": "Get import audit history for the event.",
+        "operationId": "get_import_history_api_events__event_id__history_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{event_id}/stats": {
+      "get": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "Get Event Stats Endpoint",
+        "description": "Get standardized stats for an event.",
+        "operationId": "get_event_stats_endpoint_api_events__event_id__stats_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{event_id}/export-pdf": {
+      "get": {
+        "tags": [
+          "Stats"
+        ],
+        "summary": "Export Event Pdf",
+        "description": "Generate and download PDF report.",
+        "operationId": "export_event_pdf_api_events__event_id__export_pdf_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^.{1,50}$",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/public/results-lookup": {
+      "post": {
+        "tags": [
+          "Public Results"
+        ],
+        "summary": "Parent Results Lookup",
+        "operationId": "parent_results_lookup_api_public_results_lookup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParentLookupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts": {
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Create Draft",
+        "description": "Create a new draft for an event.",
+        "operationId": "create_draft_api_drafts_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "List Drafts",
+        "description": "List drafts, optionally filtered by event, league, or owned by user.",
+        "operationId": "list_drafts_api_drafts_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "league_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "League Id"
+            }
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Mine"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}": {
+      "get": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Get Draft",
+        "description": "Get draft details.",
+        "operationId": "get_draft_api_drafts__draft_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Update Draft",
+        "description": "Update draft settings. Only allowed in 'setup' status.",
+        "operationId": "update_draft_api_drafts__draft_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Delete Draft",
+        "description": "Delete a draft. Only allowed in 'setup' status.",
+        "operationId": "delete_draft_api_drafts__draft_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/start": {
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Start Draft",
+        "description": "Start the draft. Requires at least 2 teams.",
+        "operationId": "start_draft_api_drafts__draft_id__start_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/reset": {
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Reset Draft",
+        "description": "Reset a draft back to setup status. Deletes all picks.",
+        "operationId": "reset_draft_api_drafts__draft_id__reset_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/pause": {
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Pause Draft",
+        "description": "Pause an active draft.",
+        "operationId": "pause_draft_api_drafts__draft_id__pause_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/resume": {
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Resume Draft",
+        "description": "Resume a paused draft.",
+        "operationId": "resume_draft_api_drafts__draft_id__resume_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/teams": {
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Add Team",
+        "description": "Add a team to the draft.",
+        "operationId": "add_team_api_drafts__draft_id__teams_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "List Teams",
+        "description": "List all teams in a draft.",
+        "operationId": "list_teams_api_drafts__draft_id__teams_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/teams/{team_id}": {
+      "patch": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Update Team",
+        "description": "Update a team.",
+        "operationId": "update_team_api_drafts__draft_id__teams__team_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          },
+          {
+            "name": "team_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Team Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Remove Team",
+        "description": "Remove a team from the draft.",
+        "operationId": "remove_team_api_drafts__draft_id__teams__team_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          },
+          {
+            "name": "team_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Team Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/teams/reorder": {
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Reorder Teams",
+        "description": "Reorder teams for the draft.",
+        "operationId": "reorder_teams_api_drafts__draft_id__teams_reorder_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "title": "Team Ids"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/picks": {
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Make Pick",
+        "description": "Make a draft pick.",
+        "operationId": "make_pick_api_drafts__draft_id__picks_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "List Picks",
+        "description": "Get all picks for a draft.",
+        "operationId": "list_picks_api_drafts__draft_id__picks_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/picks/auto": {
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Auto Pick",
+        "description": "Trigger auto-pick for the current team if timer has expired.\nUses coach's rankings if available, otherwise uses composite score.",
+        "operationId": "auto_pick_api_drafts__draft_id__picks_auto_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/picks/undo": {
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Undo Last Pick",
+        "description": "Undo the last pick. Admin only.",
+        "operationId": "undo_last_pick_api_drafts__draft_id__picks_undo_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/rankings": {
+      "get": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Get My Rankings",
+        "description": "Get the current user's player rankings for this draft.",
+        "operationId": "get_my_rankings_api_drafts__draft_id__rankings_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Save Rankings",
+        "description": "Save the current user's player rankings.",
+        "operationId": "save_rankings_api_drafts__draft_id__rankings_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RankingsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/players": {
+      "get": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Get Available Players",
+        "description": "Get available (undrafted) players for this draft.",
+        "operationId": "get_available_players_api_drafts__draft_id__players_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Add Draft Player",
+        "description": "Add a player directly to a draft (for standalone drafts without combine).",
+        "operationId": "add_draft_player_api_drafts__draft_id__players_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftPlayerCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/players/drafted": {
+      "get": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Get Drafted Players",
+        "description": "Get all drafted players with their team assignments.",
+        "operationId": "get_drafted_players_api_drafts__draft_id__players_drafted_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/sibling-groups/{sibling_group_id}/review": {
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Review Sibling Group",
+        "description": "Operator review action for inferred sibling groups during draft setup.\n\nActions:\n- confirm: keep sibling lock and mark as reviewed\n- clear_lock: remove sibling lock/group association\n- mark_separate: explicitly mark siblings as intentionally separate",
+        "operationId": "review_sibling_group_api_drafts__draft_id__sibling_groups__sibling_group_id__review_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          },
+          {
+            "name": "sibling_group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sibling Group Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiblingGroupReviewUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/pre-slots": {
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Add Pre Slot",
+        "description": "Pre-assign a player to a team (e.g., coach's child).",
+        "operationId": "add_pre_slot_api_drafts__draft_id__pre_slots_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreSlotCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/pre-slots/{team_id}/{player_id}": {
+      "delete": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Remove Pre Slot",
+        "description": "Remove a pre-slotted player.",
+        "operationId": "remove_pre_slot_api_drafts__draft_id__pre_slots__team_id___player_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          },
+          {
+            "name": "team_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Team Id"
+            }
+          },
+          {
+            "name": "player_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Player Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/trades": {
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Create Trade",
+        "description": "Create a trade proposal.",
+        "operationId": "create_trade_api_drafts__draft_id__trades_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TradeCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "List Trades",
+        "description": "List all trades for a draft.",
+        "operationId": "list_trades_api_drafts__draft_id__trades_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/trades/{trade_id}": {
+      "patch": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Update Trade",
+        "description": "Approve or reject a trade. Admin only.",
+        "operationId": "update_trade_api_drafts__draft_id__trades__trade_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          },
+          {
+            "name": "trade_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Trade Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TradeUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/players/bulk": {
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Add Draft Players Bulk",
+        "description": "Bulk add players to a draft.",
+        "operationId": "add_draft_players_bulk_api_drafts__draft_id__players_bulk_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftPlayerBulkCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/players/{player_id}": {
+      "delete": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Remove Draft Player",
+        "description": "Remove a manually-added player from a draft.",
+        "operationId": "remove_draft_player_api_drafts__draft_id__players__player_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          },
+          {
+            "name": "player_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Player Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/join/{invite_token}": {
+      "get": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Get Invite Info",
+        "description": "Get info about an invite link (no auth required).",
+        "operationId": "get_invite_info_api_drafts_join__invite_token__get",
+        "parameters": [
+          {
+            "name": "invite_token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Invite Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Join Team Via Invite",
+        "description": "Claim a team spot using an invite link.",
+        "operationId": "join_team_via_invite_api_drafts_join__invite_token__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "invite_token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Invite Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinTeamResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/teams/{team_id}/regenerate-invite": {
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Regenerate Invite Token",
+        "description": "Regenerate invite token for a team (invalidates old link).",
+        "operationId": "regenerate_invite_token_api_drafts__draft_id__teams__team_id__regenerate_invite_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          },
+          {
+            "name": "team_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Team Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/drafts/{draft_id}/teams/{team_id}/remove-coach": {
+      "post": {
+        "tags": [
+          "Drafts",
+          "drafts"
+        ],
+        "summary": "Remove Coach From Team",
+        "description": "Remove coach assignment from a team (admin only).",
+        "operationId": "remove_coach_from_team_api_drafts__draft_id__teams__team_id__remove_coach_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          },
+          {
+            "name": "team_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Team Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/draft-payments/pricing/{draft_id}": {
+      "get": {
+        "tags": [
+          "Draft Payments",
+          "draft-payments"
+        ],
+        "summary": "Get Draft Pricing",
+        "description": "Get pricing info for a draft.",
+        "operationId": "get_draft_pricing_api_draft_payments_pricing__draft_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/draft-payments/create-checkout": {
+      "post": {
+        "tags": [
+          "Draft Payments",
+          "draft-payments"
+        ],
+        "summary": "Create Checkout Session",
+        "description": "Create a Stripe checkout session for draft payment.",
+        "operationId": "create_checkout_session_api_draft_payments_create_checkout_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCheckoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/draft-payments/webhook": {
+      "post": {
+        "tags": [
+          "Draft Payments",
+          "draft-payments"
+        ],
+        "summary": "Stripe Webhook",
+        "description": "Handle Stripe webhook events.",
+        "operationId": "stripe_webhook_api_draft_payments_webhook_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/draft-payments/bypass-payment/{draft_id}": {
+      "post": {
+        "tags": [
+          "Draft Payments",
+          "draft-payments"
+        ],
+        "summary": "Bypass Payment",
+        "description": "DEV ONLY: Bypass payment for testing.\nIn production, remove this endpoint or restrict to admin.",
+        "operationId": "bypass_payment_api_draft_payments_bypass_payment__draft_id__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sports/{sport_id}/schema": {
+      "get": {
+        "tags": [
+          "Schemas"
+        ],
+        "summary": "Get Sport Schema",
+        "description": "Get the authoritative schema for a specific sport.\nThis schema defines all drills, scoring rules, and presets.",
+        "operationId": "get_sport_schema_api_sports__sport_id__schema_get",
+        "parameters": [
+          {
+            "name": "sport_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sport Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SportSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/schemas": {
+      "get": {
+        "tags": [
+          "Schemas"
+        ],
+        "summary": "List All Schemas",
+        "description": "List all available sport schemas",
+        "operationId": "list_all_schemas_api_schemas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SportSchema"
+                  },
+                  "type": "array",
+                  "title": "Response List All Schemas Api Schemas Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/migrations/migrate-scores": {
+      "post": {
+        "tags": [
+          "Migrations"
+        ],
+        "summary": "Migrate Legacy Scores To Map",
+        "description": "One-time migration script to move legacy fixed fields (40m_dash, vertical_jump, etc.)\ninto the new dynamic 'scores' map for all players in all events.",
+        "operationId": "migrate_legacy_scores_to_map_api_migrations_migrate_scores_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/mobile/combines": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "Get User Combines",
+        "description": "Get all combines/events the user has access to across all their leagues.\nUsed by mobile Home screen.\n\nReturns a flat list of events with league info attached.",
+        "operationId": "get_user_combines_api_mobile_combines_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/mobile/events/{event_id}/roster": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "Get Event Roster",
+        "description": "Get event roster with player details for mobile display.\n\nReturns:\n- Event metadata\n- Player list with basic info + drill scores\n- Last updated timestamp",
+        "operationId": "get_event_roster_api_mobile_events__event_id__roster_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mobile/drill-results/batch": {
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "Submit Batch Drill Results",
+        "description": "Submit multiple drill results in one request.\nUsed for offline sync: app queues scores locally,\nuploads in batch when connection restored.",
+        "operationId": "submit_batch_drill_results_api_mobile_drill_results_batch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array",
+                "title": "Results"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/mobile/health": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "Mobile Health Check",
+        "description": "Mobile API health check.",
+        "operationId": "mobile_health_check_api_mobile_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scanner/ocr": {
+      "post": {
+        "tags": [
+          "Scanner"
+        ],
+        "summary": "Ocr Image",
+        "description": "OCR an uploaded image and extract the most likely numeric value.",
+        "operationId": "ocr_image_api_scanner_ocr_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_ocr_image_api_scanner_ocr_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Ocr Image Api Scanner Ocr Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/draft-v2/health": {
+      "get": {
+        "tags": [
+          "Draft v2",
+          "Draft v2"
+        ],
+        "summary": "Draft V2 Health",
+        "description": "Draft module health. Does not affect Combine Core /health.",
+        "operationId": "draft_v2_health_api_draft_v2_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/draft-v2/status": {
+      "get": {
+        "tags": [
+          "Draft v2",
+          "Draft v2"
+        ],
+        "summary": "Draft V2 Status",
+        "description": "Lightweight module status for isolation checks.",
+        "operationId": "draft_v2_status_api_draft_v2_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/meta": {
       "get": {
         "summary": "Meta",
@@ -1837,7 +5674,7 @@
     "/api/health": {
       "get": {
         "summary": "Health Check",
-        "description": "Simple health check that tests key system components",
+        "description": "Public minimal health check (no sensitive details).",
         "operationId": "health_check_api_health_get",
         "responses": {
           "200": {
@@ -1915,61 +5752,6 @@
             }
           }
         }
-      }
-    },
-    "/api/test-500": {
-      "post": {
-        "summary": "Test 500 Debug",
-        "description": "Test endpoint to see if 500 errors are systemic",
-        "operationId": "test_500_debug_api_test_500_post",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/test-alert": {
-      "get": {
-        "summary": "Test Alert",
-        "operationId": "test_alert_api_test_alert_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/test-auth": {
-      "post": {
-        "summary": "Test Auth Debug",
-        "description": "Test endpoint to see if auth is causing 500 errors",
-        "operationId": "test_auth_debug_api_test_auth_post",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
       }
     },
     "/": {
@@ -2076,6 +5858,672 @@
         ],
         "title": "BatchPlayerRequest"
       },
+      "Body_ocr_image_api_scanner_ocr_post": {
+        "properties": {
+          "image": {
+            "type": "string",
+            "format": "binary",
+            "title": "Image"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "drill_type": {
+            "type": "string",
+            "title": "Drill Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image",
+          "event_id",
+          "drill_type"
+        ],
+        "title": "Body_ocr_image_api_scanner_ocr_post"
+      },
+      "Body_parse_import_file_api_events__event_id__parse_import_post": {
+        "properties": {
+          "files": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "binary"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "sheet_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet Name"
+          }
+        },
+        "type": "object",
+        "title": "Body_parse_import_file_api_events__event_id__parse_import_post"
+      },
+      "CheckoutResponse": {
+        "properties": {
+          "checkout_url": {
+            "type": "string",
+            "title": "Checkout Url"
+          },
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "checkout_url",
+          "session_id"
+        ],
+        "title": "CheckoutResponse"
+      },
+      "CreateCheckoutRequest": {
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "title": "Draft Id"
+          },
+          "success_url": {
+            "type": "string",
+            "title": "Success Url"
+          },
+          "cancel_url": {
+            "type": "string",
+            "title": "Cancel Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "draft_id",
+          "success_url",
+          "cancel_url"
+        ],
+        "title": "CreateCheckoutRequest"
+      },
+      "CustomDrillCreateRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "lower_is_better": {
+            "type": "boolean",
+            "title": "Lower Is Better"
+          },
+          "min_val": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Val"
+          },
+          "max_val": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Val"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "unit",
+          "category",
+          "lower_is_better"
+        ],
+        "title": "CustomDrillCreateRequest"
+      },
+      "CustomDrillUpdateRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "lower_is_better": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower Is Better"
+          },
+          "min_val": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Val"
+          },
+          "max_val": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Val"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "title": "CustomDrillUpdateRequest"
+      },
+      "DraftCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "event_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Ids"
+          },
+          "age_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Group"
+          },
+          "draft_type": {
+            "type": "string",
+            "title": "Draft Type",
+            "default": "snake"
+          },
+          "num_rounds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Num Rounds"
+          },
+          "pick_timer_seconds": {
+            "type": "integer",
+            "title": "Pick Timer Seconds",
+            "default": 60
+          },
+          "auto_pick_on_timeout": {
+            "type": "boolean",
+            "title": "Auto Pick On Timeout",
+            "default": true
+          },
+          "trades_enabled": {
+            "type": "boolean",
+            "title": "Trades Enabled",
+            "default": false
+          },
+          "trades_require_approval": {
+            "type": "boolean",
+            "title": "Trades Require Approval",
+            "default": true
+          },
+          "max_players_per_team": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Players Per Team"
+          },
+          "enforce_composite_balance": {
+            "type": "boolean",
+            "title": "Enforce Composite Balance",
+            "default": false
+          },
+          "max_composite_avg_gap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Composite Avg Gap"
+          },
+          "composite_balance_blocking": {
+            "type": "boolean",
+            "title": "Composite Balance Blocking",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "DraftCreate"
+      },
+      "DraftPlayerBulkCreate": {
+        "properties": {
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/DraftPlayerCreate"
+            },
+            "type": "array",
+            "title": "Players"
+          }
+        },
+        "type": "object",
+        "required": [
+          "players"
+        ],
+        "title": "DraftPlayerBulkCreate",
+        "description": "Bulk add players to a draft."
+      },
+      "DraftPlayerCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "age_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Group"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "DraftPlayerCreate",
+        "description": "Add a player directly to a draft (no combine required)."
+      },
+      "DraftUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "draft_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Type"
+          },
+          "num_rounds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Num Rounds"
+          },
+          "pick_timer_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pick Timer Seconds"
+          },
+          "auto_pick_on_timeout": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Pick On Timeout"
+          },
+          "trades_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trades Enabled"
+          },
+          "trades_require_approval": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trades Require Approval"
+          },
+          "max_players_per_team": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Players Per Team"
+          },
+          "enforce_composite_balance": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enforce Composite Balance"
+          },
+          "max_composite_avg_gap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Composite Avg Gap"
+          },
+          "composite_balance_blocking": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composite Balance Blocking"
+          }
+        },
+        "type": "object",
+        "title": "DraftUpdate"
+      },
+      "DrillDefinition": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "lower_is_better": {
+            "type": "boolean",
+            "title": "Lower Is Better",
+            "description": "If true, lower values are better (e.g., sprint times)",
+            "default": false
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "min_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Value"
+          },
+          "max_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Value"
+          },
+          "default_weight": {
+            "type": "number",
+            "title": "Default Weight",
+            "default": 0.0
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "unit",
+          "category"
+        ],
+        "title": "DrillDefinition"
+      },
       "DrillEvaluationRequest": {
         "properties": {
           "player_id": {
@@ -2165,6 +6613,41 @@
         ],
         "title": "DrillResultCreate"
       },
+      "DrillResultUpdate": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "recorded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "DrillResultUpdate"
+      },
       "EvaluatorSchema": {
         "properties": {
           "id": {
@@ -2240,6 +6723,37 @@
               }
             ],
             "title": "Location"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "drillTemplate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drilltemplate",
+            "default": "football"
+          },
+          "disabledDrills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Disableddrills",
+            "default": []
           }
         },
         "type": "object",
@@ -2276,6 +6790,17 @@
             ],
             "title": "Location"
           },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
           "drillTemplate": {
             "anyOf": [
               {
@@ -2286,6 +6811,31 @@
               }
             ],
             "title": "Drilltemplate"
+          },
+          "live_entry_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Entry Active"
+          },
+          "disabledDrills": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disableddrills"
           }
         },
         "type": "object",
@@ -2306,6 +6856,119 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "JoinTeamResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "team_id": {
+            "type": "string",
+            "title": "Team Id"
+          },
+          "team_name": {
+            "type": "string",
+            "title": "Team Name"
+          },
+          "draft_id": {
+            "type": "string",
+            "title": "Draft Id"
+          },
+          "draft_name": {
+            "type": "string",
+            "title": "Draft Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "team_id",
+          "team_name",
+          "draft_id",
+          "draft_name"
+        ],
+        "title": "JoinTeamResponse"
+      },
+      "LockCombineRequest": {
+        "properties": {
+          "isLocked": {
+            "type": "boolean",
+            "title": "Islocked"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "isLocked"
+        ],
+        "title": "LockCombineRequest",
+        "description": "Request to lock or unlock a combine (event)"
+      },
+      "ParentLookupRequest": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Event Id"
+          },
+          "combine_number": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Combine Number"
+          },
+          "last_name": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Last Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "combine_number",
+          "last_name"
+        ],
+        "title": "ParentLookupRequest"
+      },
+      "PendingInviteRequest": {
+        "properties": {
+          "invite": {
+            "type": "string",
+            "title": "Invite"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invite"
+        ],
+        "title": "PendingInviteRequest"
+      },
+      "PickCreate": {
+        "properties": {
+          "player_id": {
+            "type": "string",
+            "title": "Player Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "player_id"
+        ],
+        "title": "PickCreate"
       },
       "PlayerCreate": {
         "properties": {
@@ -2418,6 +7081,228 @@
             ],
             "title": "Created At"
           },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
+          "buddyRequestRaw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buddyrequestraw"
+          },
+          "buddyRequestNormalized": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buddyrequestnormalized"
+          },
+          "siblingGroupId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siblinggroupid"
+          },
+          "forceSameTeamWithSibling": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forcesameteamwithsibling"
+          },
+          "siblingSeparationRequested": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siblingseparationrequested"
+          },
+          "siblingInferenceSignals": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siblinginferencesignals"
+          },
+          "siblingInferenceSuspicious": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siblinginferencesuspicious"
+          },
+          "siblingInferenceSuspicionReasons": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siblinginferencesuspicionreasons"
+          },
+          "siblingGroupSize": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siblinggroupsize"
+          },
+          "parentFirstName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parentfirstname"
+          },
+          "parentLastName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parentlastname"
+          },
+          "parentLastNameNormalized": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parentlastnamenormalized"
+          },
+          "parentEmail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parentemail"
+          },
+          "parentEmailNormalized": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parentemailnormalized"
+          },
+          "cellPhone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cellphone"
+          },
+          "cellPhoneNormalized": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cellphonenormalized"
+          },
+          "street": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Street"
+          },
+          "streetNormalized": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Streetnormalized"
+          },
+          "scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Scores"
+          },
           "40m_dash": {
             "anyOf": [
               {
@@ -2485,12 +7370,170 @@
             "title": "Composite Score"
           }
         },
+        "additionalProperties": true,
         "type": "object",
         "required": [
           "id",
           "name"
         ],
         "title": "PlayerSchema"
+      },
+      "PreSlotCreate": {
+        "properties": {
+          "player_id": {
+            "type": "string",
+            "title": "Player Id"
+          },
+          "team_id": {
+            "type": "string",
+            "title": "Team Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "player_id",
+          "team_id"
+        ],
+        "title": "PreSlotCreate"
+      },
+      "PresetDefinition": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Weights"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "weights"
+        ],
+        "title": "PresetDefinition"
+      },
+      "PricingResponse": {
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "title": "Draft Id"
+          },
+          "num_teams": {
+            "type": "integer",
+            "title": "Num Teams"
+          },
+          "num_players": {
+            "type": "integer",
+            "title": "Num Players"
+          },
+          "tier_name": {
+            "type": "string",
+            "title": "Tier Name"
+          },
+          "price_cents": {
+            "type": "integer",
+            "title": "Price Cents"
+          },
+          "price_display": {
+            "type": "string",
+            "title": "Price Display"
+          },
+          "is_free": {
+            "type": "boolean",
+            "title": "Is Free"
+          },
+          "requires_payment": {
+            "type": "boolean",
+            "title": "Requires Payment"
+          },
+          "payment_status": {
+            "type": "string",
+            "title": "Payment Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "draft_id",
+          "num_teams",
+          "num_players",
+          "tier_name",
+          "price_cents",
+          "price_display",
+          "is_free",
+          "requires_payment",
+          "payment_status"
+        ],
+        "title": "PricingResponse"
+      },
+      "RankingsUpdate": {
+        "properties": {
+          "ranked_player_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ranked Player Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ranked_player_ids"
+        ],
+        "title": "RankingsUpdate"
+      },
+      "RevertRequest": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "undo_log": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Undo Log"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "undo_log"
+        ],
+        "title": "RevertRequest"
       },
       "SetRoleRequest": {
         "properties": {
@@ -2505,6 +7548,191 @@
         ],
         "title": "SetRoleRequest"
       },
+      "SiblingGroupReviewUpdate": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "player_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "SiblingGroupReviewUpdate"
+      },
+      "SportSchema": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "sport": {
+            "type": "string",
+            "title": "Sport"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "drills": {
+            "items": {
+              "$ref": "#/components/schemas/DrillDefinition"
+            },
+            "type": "array",
+            "title": "Drills"
+          },
+          "presets": {
+            "items": {
+              "$ref": "#/components/schemas/PresetDefinition"
+            },
+            "type": "array",
+            "title": "Presets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "sport",
+          "name",
+          "description",
+          "drills"
+        ],
+        "title": "SportSchema"
+      },
+      "TeamCreate": {
+        "properties": {
+          "team_name": {
+            "type": "string",
+            "title": "Team Name"
+          },
+          "coach_user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coach User Id"
+          },
+          "coach_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coach Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "team_name"
+        ],
+        "title": "TeamCreate"
+      },
+      "TeamUpdate": {
+        "properties": {
+          "team_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Name"
+          },
+          "coach_user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coach User Id"
+          },
+          "coach_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coach Name"
+          }
+        },
+        "type": "object",
+        "title": "TeamUpdate"
+      },
+      "TradeCreate": {
+        "properties": {
+          "offering_team_id": {
+            "type": "string",
+            "title": "Offering Team Id"
+          },
+          "receiving_team_id": {
+            "type": "string",
+            "title": "Receiving Team Id"
+          },
+          "offering_player_id": {
+            "type": "string",
+            "title": "Offering Player Id"
+          },
+          "receiving_player_id": {
+            "type": "string",
+            "title": "Receiving Player Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "offering_team_id",
+          "receiving_team_id",
+          "offering_player_id",
+          "receiving_player_id"
+        ],
+        "title": "TradeCreate"
+      },
+      "TradeUpdate": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "TradeUpdate"
+      },
       "UploadRequest": {
         "properties": {
           "event_id": {
@@ -2518,6 +7746,53 @@
             },
             "type": "array",
             "title": "Players"
+          },
+          "skipped_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped Count",
+            "default": 0
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method",
+            "default": "file"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode",
+            "default": "create_or_update"
           }
         },
         "type": "object",

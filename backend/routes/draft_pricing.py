@@ -288,7 +288,9 @@ def get_draft_player_count(db, draft_data: dict) -> int:
     # Count from event (combine): events/{event_id}/players/{player_id}
     seen_player_ids = set()
     for event_id in _get_draft_event_ids_local(draft_data):
-        players = db.collection("events").document(event_id).collection("players").stream()
+        players = (
+            db.collection("events").document(event_id).collection("players").stream()
+        )
         for p in players:
             seen_player_ids.add(p.id)
     count += len(seen_player_ids)

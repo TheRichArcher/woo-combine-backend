@@ -1,19 +1,27 @@
 from types import SimpleNamespace
 
 
-def _seed_event_and_player(fake_db, event_id="event-1", league_id="league-1", player_id="p1"):
+def _seed_event_and_player(
+    fake_db, event_id="event-1", league_id="league-1", player_id="p1"
+):
     fake_db.collection("leagues").document(league_id).set({"name": "L"})
-    fake_db.collection("events").document(event_id).set({"name": "E", "league_id": league_id})
-    fake_db.collection("events").document(event_id).collection("players").document(player_id).set(
-        {"name": "Player", "scores": {}}
+    fake_db.collection("events").document(event_id).set(
+        {"name": "E", "league_id": league_id}
     )
+    fake_db.collection("events").document(event_id).collection("players").document(
+        player_id
+    ).set({"name": "Player", "scores": {}})
 
 
 def _score_value(player_doc_dict, drill_key):
-    return player_doc_dict.get(f"scores.{drill_key}") or player_doc_dict.get("scores", {}).get(drill_key)
+    return player_doc_dict.get(f"scores.{drill_key}") or player_doc_dict.get(
+        "scores", {}
+    ).get(drill_key)
 
 
-def test_create_drill_result_validates_schema_and_updates_player(app_client, fake_db, monkeypatch, coach_headers):
+def test_create_drill_result_validates_schema_and_updates_player(
+    app_client, fake_db, monkeypatch, coach_headers
+):
     _seed_event_and_player(fake_db)
 
     import backend.routes.drills as drills_routes

@@ -45,7 +45,7 @@ export function validatePlayerName(name) {
   }
   
   // Allow letters, spaces, hyphens, apostrophes, and periods
-  const nameRegex = /^[a-zA-ZÀ-ÿ\s\-'\.]+$/;
+  const nameRegex = /^[a-zA-ZÀ-ÿ\s\-'.]+$/;
   if (!nameRegex.test(trimmedName)) {
     throw new Error('Player name contains invalid characters');
   }

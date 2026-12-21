@@ -4,7 +4,9 @@ import itertools
 import pytest
 
 
-def make_jwt(uid: str = "user-1", email: str = "user@example.com", email_verified: bool = True):
+def make_jwt(
+    uid: str = "user-1", email: str = "user@example.com", email_verified: bool = True
+):
     header = base64.urlsafe_b64encode(json.dumps({"alg": "none"}).encode()).rstrip(b"=")
     payload = base64.urlsafe_b64encode(
         json.dumps(
@@ -79,7 +81,13 @@ class FakeQuery:
 
     def order_by(self, field, direction=None):
         reverse = bool(direction) and str(direction).lower().endswith("descending")
-        return FakeQuery(sorted(self._docs, key=lambda d: (d.to_dict() or {}).get(field, ""), reverse=reverse))
+        return FakeQuery(
+            sorted(
+                self._docs,
+                key=lambda d: (d.to_dict() or {}).get(field, ""),
+                reverse=reverse,
+            )
+        )
 
     def limit(self, n):
         return FakeQuery(self._docs[:n])
@@ -141,7 +149,7 @@ class FakeCollection:
         for k, v in list(self._store.items()):
             if not k.startswith(prefix):
                 continue
-            rest = k[len(prefix):]
+            rest = k[len(prefix) :]
             if "/" in rest:
                 continue  # nested deeper
             yield FakeSnapshot(self._store, k, v, exists=True)
@@ -273,7 +281,9 @@ def app_client(monkeypatch, fake_db):
     monkeypatch.setattr(auth_mod.auth, "verify_id_token", fake_verify)
     monkeypatch.setattr(auth_mod, "_verify_id_token_strict", lambda t: fake_verify(t))
     monkeypatch.setattr(auth_mod, "_enforce_session_max_age", lambda decoded: None)
-    monkeypatch.setattr(auth_mod, "_is_user_disabled_cached", lambda _uid, _bucket: False)
+    monkeypatch.setattr(
+        auth_mod, "_is_user_disabled_cached", lambda _uid, _bucket: False
+    )
 
     # Patch Firestore client getters used across modules
     import backend.firestore_client as fsc
@@ -298,7 +308,9 @@ def app_client(monkeypatch, fake_db):
         if not name or not name.startswith("backend"):
             continue
         if hasattr(module, "execute_with_timeout"):
-            monkeypatch.setattr(module, "execute_with_timeout", no_timeout, raising=False)
+            monkeypatch.setattr(
+                module, "execute_with_timeout", no_timeout, raising=False
+            )
         if hasattr(module, "check_write_permission"):
             monkeypatch.setattr(
                 module,
@@ -307,7 +319,9 @@ def app_client(monkeypatch, fake_db):
                 raising=False,
             )
         if hasattr(module, "get_firestore_client"):
-            monkeypatch.setattr(module, "get_firestore_client", lambda: fake_db, raising=False)
+            monkeypatch.setattr(
+                module, "get_firestore_client", lambda: fake_db, raising=False
+            )
         if hasattr(module, "db") and getattr(module, "db") is not fake_db:
             # Route modules import db directly; patch their local alias too.
             monkeypatch.setattr(module, "db", fake_db, raising=False)
@@ -325,8 +339,12 @@ def auth_headers():
 def organizer_headers(fake_db):
     # Ensure user has organizer role + membership
     uid = "org-1"
-    fake_db.collection("users").document(uid).set({"id": uid, "email": "o@example.com", "role": "organizer"})
-    fake_db.collection("user_memberships").document(uid).set({"leagues": {"league-1": {"role": "organizer"}}})
+    fake_db.collection("users").document(uid).set(
+        {"id": uid, "email": "o@example.com", "role": "organizer"}
+    )
+    fake_db.collection("user_memberships").document(uid).set(
+        {"leagues": {"league-1": {"role": "organizer"}}}
+    )
     token = make_jwt(uid=uid, email="o@example.com", email_verified=True)
     return {"Authorization": f"Bearer {token}"}
 
@@ -334,7 +352,9 @@ def organizer_headers(fake_db):
 @pytest.fixture()
 def coach_headers(fake_db):
     uid = "coach-1"
-    fake_db.collection("users").document(uid).set({"id": uid, "email": "c@example.com", "role": "coach"})
+    fake_db.collection("users").document(uid).set(
+        {"id": uid, "email": "c@example.com", "role": "coach"}
+    )
     fake_db.collection("user_memberships").document(uid).set(
         {"leagues": {"league-1": {"role": "coach", "coach_event_ids": ["event-1"]}}}
     )

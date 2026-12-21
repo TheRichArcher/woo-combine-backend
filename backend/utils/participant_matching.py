@@ -2,7 +2,6 @@ import hashlib
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-
 _PUNCTUATION_RE = re.compile(r"[^a-z0-9\s]")
 _SPACE_RE = re.compile(r"\s+")
 _SIGNAL_EMAIL = "parent_email"
@@ -104,7 +103,9 @@ def infer_sibling_group_assignments(
         player_id = player.get("id")
         if not player_id:
             continue
-        division = normalize_match_text(player.get("age_group")) or "__unknown_division__"
+        division = (
+            normalize_match_text(player.get("age_group")) or "__unknown_division__"
+        )
         by_division.setdefault(division, []).append(player)
         assignments[player_id] = {
             "siblingGroupId": None,
@@ -139,11 +140,13 @@ def infer_sibling_group_assignments(
 
                 same_email = bool(
                     left.get("parentEmailNormalized")
-                    and left.get("parentEmailNormalized") == right.get("parentEmailNormalized")
+                    and left.get("parentEmailNormalized")
+                    == right.get("parentEmailNormalized")
                 )
                 same_phone = bool(
                     left.get("cellPhoneNormalized")
-                    and left.get("cellPhoneNormalized") == right.get("cellPhoneNormalized")
+                    and left.get("cellPhoneNormalized")
+                    == right.get("cellPhoneNormalized")
                 )
                 same_street_and_parent_last = bool(
                     left.get("streetNormalized")

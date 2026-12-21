@@ -7,7 +7,9 @@ from backend.utils import lock_validation as lock_validation
 def _patch_db(monkeypatch, fake_db):
     monkeypatch.setattr(lock_validation, "db", fake_db)
     monkeypatch.setattr(authz, "db", fake_db)
-    monkeypatch.setattr(lock_validation, "execute_with_timeout", lambda func, **kwargs: func())
+    monkeypatch.setattr(
+        lock_validation, "execute_with_timeout", lambda func, **kwargs: func()
+    )
     monkeypatch.setattr(authz, "execute_with_timeout", lambda func, **kwargs: func())
 
 

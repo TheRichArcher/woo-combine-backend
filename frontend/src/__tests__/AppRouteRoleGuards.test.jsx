@@ -29,7 +29,7 @@ describe('App route role guards', () => {
     const source = fs.readFileSync(appPath, 'utf8');
     expect(source.includes('function SportTemplatesRoute()')).toBe(true);
     expect(source.includes('if (userRole === "viewer")')).toBe(true);
-    expect(source.includes('return <Navigate to="/live-standings" replace />;')).toBe(true);
+    expect(source.includes('return <Navigate to="/results-lookup" replace />;')).toBe(true);
     expect(source.includes('if (userRole !== "organizer")')).toBe(true);
   });
 
@@ -37,7 +37,7 @@ describe('App route role guards', () => {
     const source = fs.readFileSync(appPath, 'utf8');
     expect(source.includes('function EvaluatorsRoute()')).toBe(true);
     expect(source.includes('if (userRole === "viewer")')).toBe(true);
-    expect(source.includes('return <Navigate to="/live-standings" replace />;')).toBe(true);
+    expect(source.includes('return <Navigate to="/results-lookup" replace />;')).toBe(true);
     expect(source.includes('if (userRole !== "organizer")')).toBe(true);
   });
 

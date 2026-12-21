@@ -33,6 +33,16 @@ try:
             )
 
         cred = None
+        emulator_project = (
+            os.environ.get("GOOGLE_CLOUD_PROJECT")
+            or os.environ.get("FIREBASE_PROJECT_ID")
+            or os.environ.get("GCLOUD_PROJECT")
+            or "demo-woo-combine"
+        )
+        using_emulator = bool(
+            os.environ.get("FIREBASE_AUTH_EMULATOR_HOST")
+            or os.environ.get("FIRESTORE_EMULATOR_HOST")
+        )
         # Try JSON content first (from environment variable)
         if creds_json:
             try:
@@ -51,7 +61,13 @@ try:
                 cred = None
 
         try:
-            if cred is not None:
+            if using_emulator:
+                # Emulator mode must not load production service-account credentials.
+                firebase_admin.initialize_app(options={"projectId": emulator_project})
+                logging.info(
+                    f"[AUTH] Firebase Admin initialized for emulator project {emulator_project}"
+                )
+            elif cred is not None:
                 firebase_admin.initialize_app(cred)
             else:
                 # Initialize without explicit credentials; suitable for tests where calls are mocked

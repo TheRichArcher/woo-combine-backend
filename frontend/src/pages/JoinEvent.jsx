@@ -738,10 +738,11 @@ export default function JoinEvent() {
         } catch {
           // best effort cleanup
         }
-        if (!isActive) return;
-        writeJoinStage('join-flow-finally', { status });
-        qrDebug('Join flow completed', { status });
-        setLoading(false);
+        if (isActive) {
+          writeJoinStage('join-flow-finally', { status });
+          qrDebug('Join flow completed', { status });
+          setLoading(false);
+        }
       }
     };
 

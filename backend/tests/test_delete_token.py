@@ -36,7 +36,9 @@ def test_claim_mismatch_rejected(secret_key):
 
     token2 = dt.generate_delete_intent_token("u1", "l1", "e1")
     with pytest.raises(ValueError, match="mismatch"):
-        dt.validate_delete_intent_token(token2, "u1", "l1", "e-wrong", mark_as_used=False)
+        dt.validate_delete_intent_token(
+            token2, "u1", "l1", "e-wrong", mark_as_used=False
+        )
 
 
 def test_cleanup_expired_tokens(secret_key):

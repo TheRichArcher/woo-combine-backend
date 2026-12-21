@@ -57,7 +57,9 @@ def test_role_enforced_on_write(monkeypatch):
         auth_mod, "_verify_id_token_strict", lambda token: fake_verify(token)
     )
     monkeypatch.setattr(auth_mod, "_enforce_session_max_age", lambda decoded: None)
-    monkeypatch.setattr(auth_mod, "_is_user_disabled_cached", lambda _uid, _bucket: False)
+    monkeypatch.setattr(
+        auth_mod, "_is_user_disabled_cached", lambda _uid, _bucket: False
+    )
 
     # Mock Firestore client to avoid real calls
     class FakeDoc:
@@ -125,7 +127,11 @@ def test_role_enforced_on_write(monkeypatch):
         json={"role": "organizer"},
         headers={"Authorization": f"Bearer {token}"},
     )
-    assert r.status_code in (200, 403, 500)  # organizer self-assignment is now denied-by-default
+    assert r.status_code in (
+        200,
+        403,
+        500,
+    )  # organizer self-assignment is now denied-by-default
 
     # Create league requires organizer role; fake client returns minimal ok
     r2 = client.post(
@@ -156,7 +162,9 @@ def test_get_current_user_rejects_disabled_user(app_client, fake_db, monkeypatch
     fake_db.collection("users").document(uid).set(
         {"id": uid, "email": "disabled@example.com", "role": "coach"}
     )
-    monkeypatch.setattr(auth_mod, "_is_user_disabled_cached", lambda _uid, _bucket: True)
+    monkeypatch.setattr(
+        auth_mod, "_is_user_disabled_cached", lambda _uid, _bucket: True
+    )
 
     token = make_jwt(uid=uid, email="disabled@example.com", email_verified=True)
     response = app_client.get(

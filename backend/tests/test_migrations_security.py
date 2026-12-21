@@ -2,7 +2,9 @@ from backend.tests.conftest import make_jwt
 
 
 def _headers(uid: str, email: str):
-    return {"Authorization": f"Bearer {make_jwt(uid=uid, email=email, email_verified=True)}"}
+    return {
+        "Authorization": f"Bearer {make_jwt(uid=uid, email=email, email_verified=True)}"
+    }
 
 
 def test_migration_endpoint_disabled_by_default_even_for_admin(app_client, fake_db):
@@ -15,7 +17,9 @@ def test_migration_endpoint_disabled_by_default_even_for_admin(app_client, fake_
     assert r.status_code == 404, r.text
 
 
-def test_migration_endpoint_requires_admin_role_when_enabled(app_client, fake_db, monkeypatch):
+def test_migration_endpoint_requires_admin_role_when_enabled(
+    app_client, fake_db, monkeypatch
+):
     monkeypatch.setenv("ENABLE_SCORE_MIGRATIONS", "true")
 
     fake_db.collection("users").document("org-1").set(

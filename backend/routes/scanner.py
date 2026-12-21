@@ -1,4 +1,13 @@
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    UploadFile,
+    status,
+)
 import logging
 import re
 
@@ -145,7 +154,6 @@ def _is_vertical_jump(drill_type: str, raw_text: str = "") -> bool:
     if any(tok in t for tok in ["vert", "last jump", "avg high", "jump height"]):
         return True
     return False
-
 
 
 def _pick_best_value(numbers: list[float], drill_type: str) -> float | None:

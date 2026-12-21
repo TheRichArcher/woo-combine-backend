@@ -1,5 +1,9 @@
 import { useCallback, useMemo } from 'react';
 import { logger } from '../utils/logger';
+import { getDrillsFromTemplate } from '../constants/drillTemplates';
+
+const getDrills = (templateId) => getDrillsFromTemplate(templateId);
+const DRILLS = getDrills();
 
 /**
  * Custom hook for player ranking calculations and management

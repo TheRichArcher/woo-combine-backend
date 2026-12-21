@@ -2,7 +2,7 @@ import React from 'react';
 import { Upload, FileText, AlertTriangle, AlertCircle, Download, Loader2, ChevronRight, Info, Clock, Link } from 'lucide-react';
 
 export default function FileUploadStep(props) {
-  const { showModeSwitch, importMode, setImportMode, isDragging, fileInputRef, handleDragEnter, handleDragLeave, handleDragOver, handleDrop, files, setFiles, method, setMethod, url, setUrl, text, setText, placeholderText, supportedColumnsText, handleDownloadTemplate, isDownloadingTemplate, fetchHistory, onClose, handleParse, schemaError, error } = props;
+  const { showModeSwitch, importMode, setImportMode, isDragging, fileInputRef, handleFileChange, handleDragEnter, handleDragLeave, handleDragOver, handleDrop, files, setFiles, method, setMethod, url, setUrl, text, setText, placeholderText, supportedColumnsText, handleDownloadTemplate, isDownloadingTemplate, fetchHistory, onClose, handleParse, schemaError, error } = props;
   return (
     <div className="space-y-6">
       {/* Import Mode Selection */}

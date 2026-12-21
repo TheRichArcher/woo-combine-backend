@@ -1,6 +1,5 @@
 from typing import Any, Dict, List, Optional
 
-
 STAR_BANDS = [
     {"min": 90, "max": 100, "star_count": 5, "star_label": "Elite"},
     {"min": 75, "max": 89, "star_count": 4, "star_label": "Impact Player"},
@@ -28,7 +27,9 @@ def percentile_from_rank(rank: int, total: int) -> Optional[int]:
     return round(((total - clamped_rank + 1) / total) * 100)
 
 
-def get_star_rating_from_percentile(percentile: Optional[float]) -> Dict[str, Optional[object]]:
+def get_star_rating_from_percentile(
+    percentile: Optional[float],
+) -> Dict[str, Optional[object]]:
     normalized = normalize_percentile(percentile)
     if normalized is None:
         return {
@@ -55,7 +56,9 @@ def get_star_rating_from_percentile(percentile: Optional[float]) -> Dict[str, Op
     }
 
 
-def _extract_drill_score(player_data: Dict[str, Any], drill_key: str) -> Optional[float]:
+def _extract_drill_score(
+    player_data: Dict[str, Any], drill_key: str
+) -> Optional[float]:
     scores_map = player_data.get("scores", {}) or {}
     raw_value = scores_map.get(drill_key)
     if raw_value is None:

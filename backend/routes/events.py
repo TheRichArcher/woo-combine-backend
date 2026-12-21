@@ -72,9 +72,13 @@ def list_events(
             if not e.to_dict().get("deleted_at")
         ]
         if membership_role == "coach":
-            events_list = [event for event in events_list if event.get("id") in scoped_event_ids]
+            events_list = [
+                event for event in events_list if event.get("id") in scoped_event_ids
+            ]
         elif scoped_event_ids:
-            events_list = [event for event in events_list if event.get("id") in scoped_event_ids]
+            events_list = [
+                event for event in events_list if event.get("id") in scoped_event_ids
+            ]
 
         # Optional in-memory pagination (non-breaking; only applies when provided)
         if page is not None and limit is not None:

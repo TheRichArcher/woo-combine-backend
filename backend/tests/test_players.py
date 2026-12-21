@@ -48,9 +48,9 @@ def test_update_player_404(app_client, fake_db, coach_headers):
 def test_list_league_players_endpoint(app_client, fake_db, coach_headers):
     # league players live under /leagues/{league}/players
     fake_db.collection("leagues").document("league-1").set({"name": "L"})
-    fake_db.collection("leagues").document("league-1").collection("players").document("p1").set(
-        {"name": "Player 1", "created_at": "2024-01-01T00:00:00Z"}
-    )
+    fake_db.collection("leagues").document("league-1").collection("players").document(
+        "p1"
+    ).set({"name": "Player 1", "created_at": "2024-01-01T00:00:00Z"})
 
     r = app_client.get("/api/leagues/league-1/players", headers=coach_headers)
     assert r.status_code == 200
@@ -80,9 +80,13 @@ def test_create_player_requires_verified_email(app_client, fake_db):
     assert response.status_code == 403, response.text
 
 
-def test_get_players_prefers_scores_map_over_legacy_flat_fields(app_client, fake_db, coach_headers):
+def test_get_players_prefers_scores_map_over_legacy_flat_fields(
+    app_client, fake_db, coach_headers
+):
     _seed_event(fake_db, event_id="event-1")
-    fake_db.collection("events").document("event-1").collection("players").document("p1").set(
+    fake_db.collection("events").document("event-1").collection("players").document(
+        "p1"
+    ).set(
         {
             "name": "Player 1",
             "agility": 5.0,
@@ -97,7 +101,9 @@ def test_get_players_prefers_scores_map_over_legacy_flat_fields(app_client, fake
     assert player["agility"] == 5.1
 
 
-def test_league_player_create_requires_organizer_scope(app_client, fake_db, coach_headers):
+def test_league_player_create_requires_organizer_scope(
+    app_client, fake_db, coach_headers
+):
     fake_db.collection("leagues").document("league-1").set({"name": "League"})
     response = app_client.post(
         "/api/leagues/league-1/players",

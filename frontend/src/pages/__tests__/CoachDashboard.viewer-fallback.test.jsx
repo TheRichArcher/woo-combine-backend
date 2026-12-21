@@ -44,6 +44,14 @@ jest.mock('../../lib/api', () => ({
   default: { get: jest.fn() },
 }));
 
+jest.mock('../../context/ToastContext', () => ({
+  __esModule: true,
+  useToast: () => ({
+    showSuccess: jest.fn(),
+    showError: jest.fn(),
+  }),
+}));
+
 describe('CoachDashboard viewer fallback behavior', () => {
   beforeEach(() => {
     useEvent.mockReturnValue({

@@ -75,6 +75,7 @@ describe('RequireAuth role enforcement', () => {
   });
 
   it('uses invite hydration fallback role when context role is null', () => {
+    localStorage.setItem('inviteJoinInProgress', '1');
     localStorage.setItem('inviteJoinHydrationState', JSON.stringify({
       role: 'viewer',
       leagueId: 'league-1',
@@ -126,7 +127,7 @@ describe('RequireAuth role enforcement', () => {
       </RequireAuth>
     );
 
-    expect(screen.getByTestId('navigate-target')).toHaveTextContent('/dashboard');
+    expect(screen.getByTestId('navigate-target')).toHaveTextContent('/results-lookup');
   });
 
   it('blocks viewer before live-entry players fetch effect can run', () => {
@@ -139,7 +140,7 @@ describe('RequireAuth role enforcement', () => {
       </RequireAuth>
     );
 
-    expect(screen.getByTestId('navigate-target')).toHaveTextContent('/dashboard');
+    expect(screen.getByTestId('navigate-target')).toHaveTextContent('/results-lookup');
     expect(api.get).not.toHaveBeenCalled();
   });
 
@@ -167,7 +168,7 @@ describe('RequireAuth role enforcement', () => {
         <div data-testid="drafts-page">drafts</div>
       </RequireAuth>
     );
-    expect(screen.getByTestId('navigate-target')).toHaveTextContent('/dashboard');
+    expect(screen.getByTestId('navigate-target')).toHaveTextContent('/results-lookup');
   });
 
   it('enforces /event-sharing access for organizer and blocks coach/viewer', () => {
@@ -194,7 +195,7 @@ describe('RequireAuth role enforcement', () => {
         <div data-testid="event-sharing-page">event sharing</div>
       </RequireAuth>
     );
-    expect(screen.getByTestId('navigate-target')).toHaveTextContent('/dashboard');
+    expect(screen.getByTestId('navigate-target')).toHaveTextContent('/results-lookup');
   });
 
   it('enforces /onboarding/event access for organizer and blocks coach/viewer', () => {
@@ -221,7 +222,7 @@ describe('RequireAuth role enforcement', () => {
         <div data-testid="onboarding-event-page">onboarding event</div>
       </RequireAuth>
     );
-    expect(screen.getByTestId('navigate-target')).toHaveTextContent('/dashboard');
+    expect(screen.getByTestId('navigate-target')).toHaveTextContent('/results-lookup');
   });
 
   it('enforces /draft/create access for organizer/coach and blocks viewer', () => {
@@ -247,7 +248,7 @@ describe('RequireAuth role enforcement', () => {
         <div data-testid="draft-create-page">draft create</div>
       </RequireAuth>
     );
-    expect(screen.getByTestId('navigate-target')).toHaveTextContent('/dashboard');
+    expect(screen.getByTestId('navigate-target')).toHaveTextContent('/results-lookup');
   });
 
   it('enforces /draft/:draftId/setup access for organizer/coach and blocks viewer', () => {
@@ -273,7 +274,7 @@ describe('RequireAuth role enforcement', () => {
         <div data-testid="draft-setup-page">draft setup</div>
       </RequireAuth>
     );
-    expect(screen.getByTestId('navigate-target')).toHaveTextContent('/dashboard');
+    expect(screen.getByTestId('navigate-target')).toHaveTextContent('/results-lookup');
   });
 
   it('enforces /draft/:draftId/live access for organizer/coach and blocks viewer', () => {
@@ -299,6 +300,6 @@ describe('RequireAuth role enforcement', () => {
         <div data-testid="draft-live-page">draft live</div>
       </RequireAuth>
     );
-    expect(screen.getByTestId('navigate-target')).toHaveTextContent('/dashboard');
+    expect(screen.getByTestId('navigate-target')).toHaveTextContent('/results-lookup');
   });
 });

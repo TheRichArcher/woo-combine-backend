@@ -234,7 +234,10 @@ def _node_contains_depends_require_role(node: ast.AST) -> bool:
 
 def _find_endpoint_node(tree: ast.AST, function_name: str):
     for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == function_name:
+        if (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == function_name
+        ):
             return node
     return None
 
@@ -255,7 +258,10 @@ def test_scoped_rbac_routes_do_not_use_global_require_role_dependency():
         if module_name not in parsed_modules:
             module = importlib.import_module(module_name)
             module_path = Path(module.__file__)
-            parsed_modules[module_name] = (ast.parse(module_path.read_text()), module_path)
+            parsed_modules[module_name] = (
+                ast.parse(module_path.read_text()),
+                module_path,
+            )
 
         tree, module_path = parsed_modules[module_name]
         endpoint_node = _find_endpoint_node(tree, function_name)
@@ -277,13 +283,16 @@ def test_scoped_rbac_routes_do_not_use_global_require_role_dependency():
         for decorator_node in endpoint_node.decorator_list:
             if isinstance(decorator_node, ast.Call):
                 for keyword in decorator_node.keywords:
-                    if keyword.arg == "dependencies" and _node_contains_depends_require_role(
-                        keyword.value
+                    if (
+                        keyword.arg == "dependencies"
+                        and _node_contains_depends_require_role(keyword.value)
                     ):
                         violations.append(
                             f"{endpoint} uses dependencies=[Depends(require_role(...))] in route decorator"
                         )
 
-    assert not violations, "Scoped RBAC endpoints must not depend on global require_role:\n" + "\n".join(
+    assert (
+        not violations
+    ), "Scoped RBAC endpoints must not depend on global require_role:\n" + "\n".join(
         sorted(set(violations))
     )

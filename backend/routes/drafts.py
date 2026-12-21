@@ -11,6 +11,7 @@ from datetime import datetime, timezone, timedelta
 from ..auth import get_current_user
 from ..firestore_client import get_firestore_client
 from ..routes.players import calculate_composite_score
+from .draft_pricing import get_draft_player_count
 from ..utils.authorization import ensure_event_access, ensure_league_access
 from ..utils.event_schema import get_event_schema
 from ..utils.star_rating import (
@@ -196,7 +197,9 @@ class DraftCreate(BaseModel):
     max_players_per_team: Optional[int] = None  # None => derive from num_rounds
     enforce_composite_balance: bool = False
     max_composite_avg_gap: Optional[float] = None
-    composite_balance_blocking: bool = False  # Advanced: make balance violations hard errors
+    composite_balance_blocking: bool = (
+        False  # Advanced: make balance violations hard errors
+    )
 
 
 class DraftUpdate(BaseModel):
@@ -309,11 +312,16 @@ def _load_draft_player_pool(db, draft_data: dict) -> Dict[str, dict]:
 
     if event_ids:
         for event_id in event_ids:
-            players_query = db.collection("events").document(event_id).collection("players")
+            players_query = (
+                db.collection("events").document(event_id).collection("players")
+            )
             for p in players_query.stream():
                 pdata = p.to_dict() or {}
                 pdata.setdefault("id", p.id)
-                if age_group and _normalize_age_group(pdata.get("age_group")) != age_group:
+                if (
+                    age_group
+                    and _normalize_age_group(pdata.get("age_group")) != age_group
+                ):
                     continue
                 all_players[p.id] = pdata
     else:
@@ -333,7 +341,12 @@ def _load_draft_player_pool(db, draft_data: dict) -> Dict[str, dict]:
 def _get_event_player_ref_for_draft(db, draft_data: dict, player_id: str):
     """Return event player doc ref for a draft-scoped player id."""
     for event_id in _get_draft_event_ids(draft_data):
-        ref = db.collection("events").document(event_id).collection("players").document(player_id)
+        ref = (
+            db.collection("events")
+            .document(event_id)
+            .collection("players")
+            .document(player_id)
+        )
         if ref.get().exists:
             return ref
     return None
@@ -405,7 +418,9 @@ def _build_assignment_unit(
     return sorted(set(unit))
 
 
-def _team_player_ids_for_draft_picks(draft_picks: List[dict], team_id: str) -> List[str]:
+def _team_player_ids_for_draft_picks(
+    draft_picks: List[dict], team_id: str
+) -> List[str]:
     return [
         pick.get("player_id")
         for pick in draft_picks
@@ -457,7 +472,9 @@ def _validate_team_level_constraints_for_unit(
     team_cap = _resolve_team_cap(draft_data)
     if team_cap is not None:
         current_team_count = sum(
-            1 for team_id in drafted_team_by_player.values() if team_id == current_team_id
+            1
+            for team_id in drafted_team_by_player.values()
+            if team_id == current_team_id
         )
         projected_team_count = current_team_count + len(assignment_unit)
         if projected_team_count > team_cap:
@@ -503,13 +520,17 @@ def _validate_team_level_constraints_for_unit(
         if not player:
             continue
         team_counts[current_team_id] = team_counts.get(current_team_id, 0) + 1
-        team_scores[current_team_id] = team_scores.get(current_team_id, 0.0) + _player_composite_for_balance(player)
+        team_scores[current_team_id] = team_scores.get(
+            current_team_id, 0.0
+        ) + _player_composite_for_balance(player)
 
     populated_teams = [team_id for team_id, count in team_counts.items() if count > 0]
     if len(populated_teams) < 2:
         return advisory_warnings
 
-    averages = [team_scores[team_id] / team_counts[team_id] for team_id in populated_teams]
+    averages = [
+        team_scores[team_id] / team_counts[team_id] for team_id in populated_teams
+    ]
     projected_gap = max(averages) - min(averages)
     if projected_gap > gap_limit:
         message = (
@@ -519,7 +540,10 @@ def _validate_team_level_constraints_for_unit(
         if bool(draft_data.get("composite_balance_blocking")):
             raise HTTPException(
                 status_code=400,
-                detail=f"Pick rejected: {message}",
+                detail=(
+                    "Pick rejected: composite balance rule exceeded "
+                    f"(projected avg gap {projected_gap:.2f} exceeds limit {gap_limit:.2f})"
+                ),
             )
         advisory_warnings.append(message)
 
@@ -706,7 +730,9 @@ def _build_buddy_preference_context(
         player_name = _normalize_player_name_for_match(pdata.get("name"))
         if player_name:
             team_name_counts[player_name] = team_name_counts.get(player_name, 0) + 1
-        buddy_target = _normalize_player_name_for_match(pdata.get("buddyRequestNormalized"))
+        buddy_target = _normalize_player_name_for_match(
+            pdata.get("buddyRequestNormalized")
+        )
         if buddy_target:
             team_buddy_target_counts[buddy_target] = (
                 team_buddy_target_counts.get(buddy_target, 0) + 1
@@ -811,7 +837,9 @@ def _enforce_draft_scope_for_membership(
         )
 
 
-def _require_draft_staff(db, user: dict, draft_data: dict, *, operation_name: str) -> None:
+def _require_draft_staff(
+    db, user: dict, draft_data: dict, *, operation_name: str
+) -> None:
     league_id = draft_data.get("league_id")
     if league_id:
         membership = ensure_league_access(
@@ -974,9 +1002,7 @@ def _check_payment_gate(db, draft_id: str, draft_data: dict):
 
 
 @router.post("")
-async def create_draft(
-    draft_in: DraftCreate, user: dict = Depends(get_current_user)
-):
+async def create_draft(draft_in: DraftCreate, user: dict = Depends(get_current_user)):
     """Create a new draft for an event."""
     db = get_firestore_client()
 
@@ -994,7 +1020,9 @@ async def create_draft(
             event_ref = db.collection("events").document(event_id)
             event_doc = event_ref.get()
             if not event_doc.exists:
-                raise HTTPException(status_code=404, detail=f"Event not found: {event_id}")
+                raise HTTPException(
+                    status_code=404, detail=f"Event not found: {event_id}"
+                )
 
             event_data = event_doc.to_dict()
             event_league_id = event_data.get("league_id")
@@ -1155,19 +1183,27 @@ async def list_drafts(
     # Primary list query
     if event_id:
         # Support both legacy event_id field and newer event_ids[]
-        q1 = db.collection("drafts").where(filter=FieldFilter("event_id", "==", event_id))
-        q2 = db.collection("drafts").where(filter=FieldFilter("event_ids", "array_contains", event_id))
+        q1 = db.collection("drafts").where(
+            filter=FieldFilter("event_id", "==", event_id)
+        )
+        q2 = db.collection("drafts").where(
+            filter=FieldFilter("event_ids", "array_contains", event_id)
+        )
         for d in q1.stream():
             _add_doc(d)
         for d in q2.stream():
             _add_doc(d)
     elif league_id:
-        q = db.collection("drafts").where(filter=FieldFilter("league_id", "==", league_id))
+        q = db.collection("drafts").where(
+            filter=FieldFilter("league_id", "==", league_id)
+        )
         for d in q.stream():
             _add_doc(d)
     elif mine:
         # Drafts created by this user
-        q = db.collection("drafts").where(filter=FieldFilter("created_by", "==", user["uid"]))
+        q = db.collection("drafts").where(
+            filter=FieldFilter("created_by", "==", user["uid"])
+        )
         for d in q.stream():
             _add_doc(d)
         # Also drafts where user is a team coach
@@ -1221,7 +1257,13 @@ async def list_drafts(
                 )
                 visible.append(draft)
             except HTTPException:
-                pass
+                caller_role = str(user.get("role") or "").lower()
+                if (
+                    caller_role in {"organizer", "coach", "admin"}
+                    and draft_id
+                    and _has_explicit_draft_access(db, draft_id, uid, draft)
+                ):
+                    visible.append(draft)
             continue
 
         if draft_id and _has_explicit_draft_access(db, draft_id, uid, draft):
@@ -1273,7 +1315,7 @@ async def start_draft(draft_id: str, user: dict = Depends(get_current_user)):
         if player_count == 0:
             raise HTTPException(
                 status_code=400,
-                detail="Cannot start draft with 0 players. Import players into the linked combine(s) first."
+                detail="Cannot start draft with 0 players. Import players into the linked combine(s) first.",
             )
         num_rounds = max(1, player_count // len(teams)) if len(teams) > 0 else 1
 
@@ -1316,31 +1358,37 @@ async def reset_draft(draft_id: str, user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=400, detail="Draft is already in setup")
 
     # Delete all picks
-    picks = db.collection("draft_picks").where(
-        filter=FieldFilter("draft_id", "==", draft_id)
-    ).stream()
+    picks = (
+        db.collection("draft_picks")
+        .where(filter=FieldFilter("draft_id", "==", draft_id))
+        .stream()
+    )
     for pick in picks:
         pick.reference.delete()
 
     # Delete any team rosters created on completion
-    rosters = db.collection("draft_rosters").where(
-        filter=FieldFilter("draft_id", "==", draft_id)
-    ).stream()
+    rosters = (
+        db.collection("draft_rosters")
+        .where(filter=FieldFilter("draft_id", "==", draft_id))
+        .stream()
+    )
     for roster in rosters:
         roster.reference.delete()
 
-    draft_ref.update({
-        "status": "setup",
-        "current_round": None,
-        "current_pick": None,
-        "current_team_id": None,
-        "num_rounds": None,
-        "num_teams": None,
-        "team_order": None,
-        "pick_deadline": None,
-        "started_at": None,
-        "completed_at": None,
-    })
+    draft_ref.update(
+        {
+            "status": "setup",
+            "current_round": None,
+            "current_pick": None,
+            "current_team_id": None,
+            "num_rounds": None,
+            "num_teams": None,
+            "team_order": None,
+            "pick_deadline": None,
+            "started_at": None,
+            "completed_at": None,
+        }
+    )
 
     return {"status": "reset", "draft_id": draft_id}
 
@@ -1565,7 +1613,9 @@ async def make_pick(
         raise HTTPException(status_code=400, detail="Player is not draft-eligible")
 
     draft_picks = _list_draft_picks(db, draft_id)
-    drafted_player_ids = {pick.get("player_id") for pick in draft_picks if pick.get("player_id")}
+    drafted_player_ids = {
+        pick.get("player_id") for pick in draft_picks if pick.get("player_id")
+    }
     drafted_team_by_player = {
         pick.get("player_id"): pick.get("team_id")
         for pick in draft_picks
@@ -1713,9 +1763,7 @@ async def auto_pick(draft_id: str, user: dict = Depends(get_current_user)):
     draft_picks = _list_draft_picks(db, draft_id)
     drafted_ids = {p.get("player_id") for p in draft_picks if p.get("player_id")}
     drafted_team_by_player = {
-        p.get("player_id"): p.get("team_id")
-        for p in draft_picks
-        if p.get("player_id")
+        p.get("player_id"): p.get("team_id") for p in draft_picks if p.get("player_id")
     }
 
     # Filter to available players
@@ -1960,9 +2008,7 @@ async def get_available_players(draft_id: str, user: dict = Depends(get_current_
             event_schema_cache[event_id] = get_event_schema(event_id)
         event_players_by_event_and_age.setdefault(event_id, {})
 
-        players_query = (
-            db.collection("events").document(event_id).collection("players")
-        )
+        players_query = db.collection("events").document(event_id).collection("players")
         for p in players_query.stream():
             pdata = p.to_dict()
             pdata.setdefault("id", p.id)
@@ -1974,9 +2020,9 @@ async def get_available_players(draft_id: str, user: dict = Depends(get_current_
                 pdata, schema=event_schema_cache[event_id]
             )
             age_group_key = str(pdata.get("age_group") or "")
-            event_players_by_event_and_age[event_id].setdefault(age_group_key, []).append(
-                pdata
-            )
+            event_players_by_event_and_age[event_id].setdefault(
+                age_group_key, []
+            ).append(pdata)
             all_players[p.id] = pdata
 
     # Get players added directly to this draft (standalone mode)
@@ -2113,7 +2159,9 @@ async def review_sibling_group(
         group_players = [p for p in group_players if p.get("id") in requested]
 
     if not group_players:
-        raise HTTPException(status_code=404, detail="Sibling group not found in draft scope")
+        raise HTTPException(
+            status_code=404, detail="Sibling group not found in draft scope"
+        )
 
     reviewed_at = now_iso()
     batch = db.batch()
@@ -2259,7 +2307,9 @@ async def create_trade(
         raise HTTPException(status_code=400, detail="Draft is not active")
 
     if not draft_data.get("trades_enabled", False):
-        raise HTTPException(status_code=400, detail="Trades are not enabled for this draft")
+        raise HTTPException(
+            status_code=400, detail="Trades are not enabled for this draft"
+        )
 
     if trade_in.offering_player_id == trade_in.receiving_player_id:
         raise HTTPException(status_code=400, detail="Cannot trade the same player")

@@ -9,11 +9,30 @@ import time
 _firestore_client = None
 
 
+def _emulator_project_id() -> str:
+    return (
+        os.environ.get("GOOGLE_CLOUD_PROJECT")
+        or os.environ.get("FIREBASE_PROJECT_ID")
+        or os.environ.get("GCLOUD_PROJECT")
+        or "demo-woo-combine"
+    )
+
+
 def get_firestore_client():
     global _firestore_client
     if _firestore_client is None:
         start_time = time.time()
         logging.info("[FIRESTORE] Starting client initialization...")
+
+        # Local/CI emulator path: no production credentials required.
+        if os.environ.get("FIRESTORE_EMULATOR_HOST"):
+            project_id = _emulator_project_id()
+            _firestore_client = firestore.Client(project=project_id)
+            init_time = time.time() - start_time
+            logging.info(
+                f"[FIRESTORE] Initialized against emulator for project {project_id} in {init_time:.2f}s"
+            )
+            return _firestore_client
 
         # Use the same credential handling logic as auth.py
         creds_json = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS_JSON")

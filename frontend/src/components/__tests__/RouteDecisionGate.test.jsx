@@ -58,6 +58,10 @@ describe('RouteDecisionGate QR onboarding guard', () => {
   });
 
   it('renders route content when selected event and league are already set', async () => {
+    useAuth.mockReturnValue({
+      ...baseAuth,
+      userRole: 'organizer',
+    });
     render(
       <RouteDecisionGate>
         <div data-testid="gate-child">live standings content</div>
@@ -130,6 +134,7 @@ describe('RouteDecisionGate QR onboarding guard', () => {
   });
 
   it('uses invite hydration fallback role and does not redirect to /select-role', async () => {
+    localStorage.setItem('inviteJoinInProgress', '1');
     localStorage.setItem('inviteJoinHydrationState', JSON.stringify({
       role: 'viewer',
       leagueId: 'league-1',
@@ -229,7 +234,7 @@ describe('RouteDecisionGate QR onboarding guard', () => {
     });
   });
 
-  it('redirects viewer with missing event context to /live-standings instead of /coach', async () => {
+  it('redirects viewer with missing event context to /results-lookup instead of /coach', async () => {
     useAuth.mockReturnValue({
       ...baseAuth,
       userRole: 'viewer',
@@ -250,12 +255,12 @@ describe('RouteDecisionGate QR onboarding guard', () => {
     );
 
     await waitFor(() => {
-      expect(navigateMock).toHaveBeenCalledWith('/live-standings', { replace: true });
+      expect(navigateMock).toHaveBeenCalledWith('/results-lookup', { replace: true });
     });
     expect(navigateMock).not.toHaveBeenCalledWith('/coach', { replace: true });
   });
 
-  it('does not redirect viewer away from /live-standings when selectedEvent exists without league', async () => {
+  it('redirects viewer away from /live-standings to /results-lookup', async () => {
     useAuth.mockReturnValue({
       ...baseAuth,
       userRole: 'viewer',
@@ -276,7 +281,7 @@ describe('RouteDecisionGate QR onboarding guard', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByTestId('gate-child')).toBeInTheDocument();
+      expect(navigateMock).toHaveBeenCalledWith('/results-lookup', { replace: true });
     });
     expect(navigateMock).not.toHaveBeenCalledWith('/coach', { replace: true });
   });

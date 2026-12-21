@@ -4,7 +4,6 @@ import logging
 import re
 from typing import Any, List, Tuple
 
-
 logger = logging.getLogger(__name__)
 
 _vision_client = None
@@ -14,6 +13,7 @@ def _import_vision():
     try:
         from google.cloud import vision  # type: ignore
         from google.oauth2 import service_account  # type: ignore
+
         return vision, service_account
     except Exception as e:  # pragma: no cover
         raise RuntimeError(
@@ -130,12 +130,7 @@ class OCRProcessor:
             return None
 
         # Normalize common OCR punctuation variants
-        t = (
-            t.replace(",", ".")
-            .replace("：", ":")
-            .replace("﹕", ":")
-            .replace("∶", ":")
-        )
+        t = t.replace(",", ".").replace("：", ":").replace("﹕", ":").replace("∶", ":")
         t = re.sub(r"\s+", "", t)
         t = t.lower()
 
@@ -340,8 +335,8 @@ class OCRProcessor:
         largest bbox area.
         """
         anns = OCRProcessor.extract_text_annotations_from_image(content)
-        value, candidates, raw_text = OCRProcessor.pick_largest_inches_from_text_annotations(
-            anns
+        value, candidates, raw_text = (
+            OCRProcessor.pick_largest_inches_from_text_annotations(anns)
         )
         return value, 0.0, raw_text, candidates
 
@@ -377,9 +372,7 @@ class OCRProcessor:
                 for paragraph in block.paragraphs:
                     for word in paragraph.words:
                         # Reconstruct word text from symbols
-                        word_text = "".join(
-                            s.text for s in word.symbols if s.text
-                        )
+                        word_text = "".join(s.text for s in word.symbols if s.text)
                         if not word_text:
                             continue
 
@@ -406,7 +399,9 @@ class OCRProcessor:
         if not scored:
             # Fallback to text_annotations approach
             anns = OCRProcessor.extract_text_annotations_from_image(content)
-            value, candidates, _ = OCRProcessor.pick_largest_seconds_from_text_annotations(anns)
+            value, candidates, _ = (
+                OCRProcessor.pick_largest_seconds_from_text_annotations(anns)
+            )
             return value, 0.0, raw_text, candidates
 
         # Pick largest bbox

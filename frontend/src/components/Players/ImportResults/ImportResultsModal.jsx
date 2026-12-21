@@ -1154,7 +1154,7 @@ export default function ImportResultsModal({ onClose, onSuccess, availableDrills
   }, [effectiveDrills]);
 
   const fileUploadProps = {
-    showModeSwitch, importMode, setImportMode, isDragging, fileInputRef,
+    showModeSwitch, importMode, setImportMode, isDragging, fileInputRef, handleFileChange,
     handleDragEnter, handleDragLeave, handleDragOver, handleDrop, files, setFiles,
     method, setMethod, url, setUrl, text, setText, placeholderText, supportedColumnsText,
     handleDownloadTemplate, isDownloadingTemplate, fetchHistory, onClose, handleParse,

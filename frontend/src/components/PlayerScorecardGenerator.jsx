@@ -57,10 +57,6 @@ const PlayerScorecardGenerator = ({
   const playerStats = scorecardPayload?.playerStats;
   const drillAnalysis = scorecardPayload?.drillAnalysis || [];
 
-  if (userRole !== 'organizer' && userRole !== 'coach') {
-    return null;
-  }
-
   const previewHTML = useMemo(() => {
     if (!player || !playerStats) return '';
     return generatePlayerScorecardHTML({
@@ -75,6 +71,10 @@ const PlayerScorecardGenerator = ({
       coachNotes
     });
   }, [player, playerStats, displayName, selectedEvent, template?.name, drills, drillAnalysis, includeRecommendations, coachNotes]);
+
+  if (userRole !== 'organizer' && userRole !== 'coach') {
+    return null;
+  }
 
   const generatePDFReport = () => {
     const opened = downloadPlayerScorecardPdf({
